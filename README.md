@@ -50,9 +50,8 @@ BookNest/
 ├── Models/               # Entity models (Book, Author, Category, Review, etc.)
 ├── Views/                # Razor views (HTML/CSS UI)
 ├── Data/                 # Database context (seeding is in Program.cs)
-├── Helpers/              # Helper classes (PaginatedList)
 ├── Services/             # Catalog, reading progress, collections, reviews, statistics and exports
-├── ViewModels/           # Form and reporting view models
+├── ViewModels/           # Form, catalog-list and reporting view models
 ├── Migrations/           # EF Core database migrations
 ├── Tests/                # Tests compiled into the web project
 └── wwwroot/              # Static files (CSS, JavaScript)
@@ -197,7 +196,7 @@ Sign out and sign back in to refresh the role in the authentication cookie. The 
 ## Testing
 
 ### Unit Tests
-The `Tests` directory is currently compiled into the web project. Its xUnit tests use EF Core InMemory for repository operations, author and category management, collection ownership, favorites, review moderation, catalog filtering, personal reading progress, statistics and CSV/JSON exports. Catalog queries are also checked for SQL Server translation without connecting to a database. The automated tests do not verify SQL execution, browser forms, migrations against a live database, or complete administrative workflows.
+The `Tests` directory is currently compiled into the web project. Its xUnit tests use EF Core InMemory for repository operations, catalog management, book create/update/delete behavior, author profiles, approved-review filtering, collection ownership, favorites, personal reading progress, statistics and CSV/JSON exports. Catalog queries are also checked for SQL Server translation without connecting to a database. The automated tests do not verify SQL execution, browser form submissions, migrations against a live database, or complete administrative workflows.
 
 ### Running Tests
 ```bash

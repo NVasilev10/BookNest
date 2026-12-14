@@ -88,7 +88,7 @@ public class ReadingProgressTests
     {
         var http = new DefaultHttpContext();
         http.User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, userId) }, "test"));
-        return new BooksController(context, new BookCatalogService(context), new BookCollectionService(context), new ReviewService(context), new LibraryStatisticsService(context), new BookExportService(context, new BookCatalogService(context)), new ReadingProgressService(context))
+        return new BooksController(new BookCatalogService(context), new BookCollectionService(context), new ReviewService(context), new LibraryStatisticsService(context), new BookExportService(context, new BookCatalogService(context)), new ReadingProgressService(context))
         {
             ControllerContext = new ControllerContext { HttpContext = http },
             TempData = new TempDataDictionary(http, Mock.Of<ITempDataProvider>())

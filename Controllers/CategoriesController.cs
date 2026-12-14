@@ -1,5 +1,6 @@
 using BookNest.Models;
 using BookNest.Services;
+using BookNest.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,10 +18,19 @@ namespace BookNest.Controllers
         // GET: Categories
         public async Task<IActionResult> Index(string? searchString)
         {
-            if (!string.IsNullOrWhiteSpace(searchString))
-                ViewData["SearchString"] = searchString;
-
-            return View(await _catalog.SearchCategoriesAsync(searchString));
+            var categories = await _catalog.SearchCategoriesAsync(searchString);
+            var model = new CategoryIndexViewModel
+            {
+                SearchString = searchString,
+                Categories = categories.Select(category => new CategoryListItemViewModel
+                {
+                    Id = category.Id,
+                    Name = category.Name,
+                    Description = category.Description,
+                    BookCount = category.Books.Count
+                }).ToList()
+            };
+            return View(model);
         }
 
         // GET: Categories/Details/5
@@ -45,24 +55,22 @@ namespace BookNest.Controllers
         [Authorize(Roles = "Administrator")]
         public IActionResult Create()
         {
-            return View();
+            return View(new CategoryFormViewModel());
         }
 
         // POST: Categories/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Administrator")]
-        public async Task<IActionResult> Create(
-            [Bind("Id,Name,Description")] Category category)
+        public async Task<IActionResult> Create(CategoryFormViewModel model)
         {
             if (ModelState.IsValid)
             {
-                await _catalog.CreateCategoryAsync(category);
-
+                await _catalog.CreateCategoryAsync(new Category { Name = model.Name, Description = model.Description });
                 return RedirectToAction(nameof(Index));
             }
 
-            return View(category);
+            return View(model);
         }
 
         // GET: Categories/Edit/5
@@ -81,31 +89,30 @@ namespace BookNest.Controllers
                 return NotFound();
             }
 
-            return View(category);
+            return View(new CategoryFormViewModel { Id = category.Id, Name = category.Name, Description = category.Description });
         }
 
         // POST: Categories/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Administrator")]
-        public async Task<IActionResult> Edit(
-            int id,
-            [Bind("Id,Name,Description")] Category category)
+        public async Task<IActionResult> Edit(int id, CategoryFormViewModel model)
         {
-            if (id != category.Id)
+            if (id != model.Id)
             {
                 return NotFound();
             }
 
             if (ModelState.IsValid)
             {
+                var category = new Category { Id = model.Id, Name = model.Name, Description = model.Description };
                 if (!await _catalog.UpdateCategoryAsync(category))
                     return NotFound();
 
                 return RedirectToAction(nameof(Index));
             }
 
-            return View(category);
+            return View(model);
         }
 
         // GET: Categories/Delete/5

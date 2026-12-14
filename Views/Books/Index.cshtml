@@ -75,7 +75,7 @@
 </div>
 
 <!-- 🔍 Search and Filters -->
-<form asp-action="Index" method="get" class="mb-4">
+<form id="booksFilterForm" asp-action="Index" method="get" class="mb-4">
 	<div class="row g-2">
 		<!-- Advanced Search -->
 		<div class="col-md-4">
@@ -139,9 +139,9 @@
 					   type="checkbox"
 					   name="favoritesOnly"
 					   value="true"
-					   id="favoritesOnly"
-				@(favoritesOnly ? "checked" : "") 
-					   onchange="this.form.submit()" />
+						  id="favoritesOnly"
+					   @(favoritesOnly ? "checked" : "") 
+						  onchange="const form = document.getElementById('booksFilterForm'); if (form instanceof HTMLFormElement) form.requestSubmit();" />
 				<label class="form-check-label" for="favoritesOnly">
 					⭐ Show Favorites Only
 				</label>

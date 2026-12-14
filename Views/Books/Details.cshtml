@@ -1,4 +1,4 @@
-@model BookNest.Models.Book
+@model BookNest.ViewModels.BookDetailsViewModel
 
 @{
     ViewData["Title"] = "Book Details";
@@ -17,11 +17,11 @@
         <!-- Book Image -->
         <div class="col-md-4">
 
-            @if (!string.IsNullOrEmpty(Model.ImageUrl))
+            @if (!string.IsNullOrEmpty(Model.Book.ImageUrl))
             {
-                <img src="@Model.ImageUrl"
+                <img src="@Model.Book.ImageUrl"
                      class="img-fluid rounded-start w-100"
-                     alt="@Model.Title"
+                     alt="@Model.Book.Title"
                      style="height: 100%; min-height: 450px; object-fit: cover;" />
             }
             else
@@ -41,7 +41,7 @@
             <div class="card-body p-4">
 
                 <h1 class="fw-bold mb-3">
-                    @Model.Title
+                    @Model.Book.Title
                 </h1>
 
                 <hr />
@@ -49,10 +49,10 @@
                 <div class="mb-3">
                     <h5>📝 Description</h5>
 
-                    @if (!string.IsNullOrEmpty(Model.Description))
+                    @if (!string.IsNullOrEmpty(Model.Book.Description))
                     {
                         <p class="text-muted">
-                            @Model.Description
+                            @Model.Book.Description
                         </p>
                     }
                     else
@@ -70,7 +70,7 @@
                         <h6>✍️ Author</h6>
 
                         <p class="fs-5">
-                            @(Model.Author?.Name ?? "Unknown")
+                            @(Model.Book.Author?.Name ?? "Unknown")
                         </p>
                     </div>
 
@@ -79,7 +79,7 @@
                         <h6>🏷️ Category</h6>
 
                         <p class="fs-5">
-                            @(Model.Category?.Name ?? "No category")
+                            @(Model.Book.Category?.Name ?? "No category")
                         </p>
                     </div>
 
@@ -91,7 +91,7 @@
                     <h6>📅 Published Year</h6>
 
                     <p class="fs-5">
-                        @Model.PublishedYear
+                        @Model.Book.PublishedYear
                     </p>
 
                 </div>
@@ -100,20 +100,20 @@
                     <h6>📊 My Reading Progress</h6>
                     @if (User.Identity?.IsAuthenticated == true)
                     {
-                        var progress = ViewData["ReadingProgress"] as BookReadingProgress;
+                        var progress = Model.ReadingProgress;
                         var statusOptions = new SelectList(Html.GetEnumSelectList<ReadingStatus>(), "Value", "Text", ((int)(progress?.Status ?? ReadingStatus.WantToRead)).ToString());
                         @if (TempData["ProgressError"] is string progressError)
                         {
                             <div class="alert alert-danger">@progressError</div>
                         }
-                        <form asp-action="UpdateReadingProgress" asp-route-id="@Model.Id" method="post" class="row g-2">
+                        <form asp-action="UpdateReadingProgress" asp-route-id="@Model.Book.Id" method="post" class="row g-2">
                             <div class="col-md-6">
                                 <label for="progressStatus" class="form-label">Status</label>
                                 <select id="progressStatus" name="Status" class="form-select" asp-items="statusOptions"></select>
                             </div>
                             <div class="col-md-6">
-                                <label for="pagesRead" class="form-label">Pages read @(Model.TotalPages.HasValue ? $"/ {Model.TotalPages}" : "")</label>
-                                <input id="pagesRead" name="PagesRead" type="number" min="0" max="@(Model.TotalPages ?? 10000)" value="@(progress?.PagesRead ?? 0)" class="form-control" required />
+                                <label for="pagesRead" class="form-label">Pages read @(Model.Book.TotalPages.HasValue ? $"/ {Model.Book.TotalPages}" : "")</label>
+                                <input id="pagesRead" name="PagesRead" type="number" min="0" max="@(Model.Book.TotalPages ?? 10000)" value="@(progress?.PagesRead ?? 0)" class="form-control" required />
                             </div>
                             <div class="col-md-6">
                                 <label for="startDate" class="form-label">Start date</label>
@@ -134,16 +134,16 @@
 
                 <div class="border-top pt-3">
 
-                    <form asp-action="ToggleFavorite" asp-route-id="@Model.Id" method="post" class="d-inline">
+                    <form asp-action="ToggleFavorite" asp-route-id="@Model.Book.Id" method="post" class="d-inline">
                         <button type="submit" class="btn btn-outline-warning">
-                            @((bool)ViewData["IsFavorite"]! ? "Remove from Favorites" : "Add to Favorites")
+                            @(Model.IsFavorite ? "Remove from Favorites" : "Add to Favorites")
                         </button>
                     </form>
 
                     @if (User.IsInRole("Administrator"))
                     {
                         <a asp-action="Edit"
-                           asp-route-id="@Model.Id"
+                           asp-route-id="@Model.Book.Id"
                            class="btn btn-warning">
                             ✏️ Edit Book
                         </a>
@@ -157,7 +157,7 @@
                     </button>
 
                     <a asp-action="AuthorProfile"
-                       asp-route-id="@Model.Author?.Id"
+                       asp-route-id="@Model.Book.Author?.Id"
                        class="btn btn-outline-info">
                         👤 Author Profile
                     </a>
@@ -191,8 +191,8 @@
     <div class="card-body">
         <!-- Average Rating -->
         @{
-            double averageRating = (double)ViewData["AverageRating"];
-            int reviewCount = (int)ViewData["ReviewCount"];
+            var averageRating = Model.AverageRating;
+            var reviewCount = Model.ReviewCount;
         }
 
         @if (reviewCount > 0)
@@ -229,7 +229,7 @@
             {
                 <div class="alert alert-danger">@reviewError</div>
             }
-            <form asp-action="CreateReview" asp-route-bookId="@Model.Id" method="post" class="row g-3">
+            <form asp-action="CreateReview" asp-route-bookId="@Model.Book.Id" method="post" class="row g-3">
                 @Html.AntiForgeryToken()
 
                 <div class="col-md-6">
@@ -265,10 +265,10 @@
         <div>
             <h6>All Reviews (@reviewCount)</h6>
 
-            @if (Model.Reviews.Any())
+            @if (Model.Book.Reviews.Any())
             {
                 <div class="review-list">
-                    @foreach (var review in Model.Reviews)
+                    @foreach (var review in Model.Book.Reviews)
                     {
                         <div class="card mb-3 border-0 border-bottom">
                             <div class="card-body pb-3">
@@ -328,17 +328,13 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                @{
-                    var collections = (List<BookCollection>)ViewData["Collections"] ?? new List<BookCollection>();
-                }
-
-                @if (collections.Any())
+                @if (Model.Collections.Any())
                 {
-                    <p class="text-muted mb-3">Select a collection to add "@Model.Title" to:</p>
+                    <p class="text-muted mb-3">Select a collection to add "@Model.Book.Title" to:</p>
                     <div class="list-group">
-                        @foreach (var collection in collections.OrderBy(c => c.Name))
+                        @foreach (var collection in Model.Collections.OrderBy(c => c.Name))
                         {
-                            <form method="post" asp-action="AddToCollection" asp-route-bookId="@Model.Id" asp-route-collectionId="@collection.Id" style="display:inline;">
+                            <form method="post" asp-action="AddToCollection" asp-route-bookId="@Model.Book.Id" asp-route-collectionId="@collection.Id" style="display:inline;">
                                 <button type="submit" class="list-group-item list-group-item-action" style="text-align: left; border: none; background: white; padding: 1rem;">
                                     <div>
                                         <h6 class="mb-1">@collection.Name</h6>
@@ -385,14 +381,14 @@
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <p>Are you sure you want to delete <strong>@Model.Title</strong>?</p>
+                    <p>Are you sure you want to delete <strong>@Model.Book.Title</strong>?</p>
                     <p class="text-muted small">This action cannot be undone.</p>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                         Cancel
                     </button>
-                    <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
+                    <form asp-action="Delete" asp-route-id="@Model.Book.Id" method="post">
                         <button type="submit" class="btn btn-danger">Yes, Delete Book</button>
                     </form>
                 </div>

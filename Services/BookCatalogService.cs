@@ -101,6 +101,61 @@ public class BookCatalogService : IBookCatalogService
         };
     }
 
+    public async Task<BookDetailsViewModel?> GetBookDetailsAsync(int id, string? userId)
+    {
+        var book = await _context.Books.AsNoTracking()
+            .Include(b => b.Author)
+            .Include(b => b.Category)
+            .Include(b => b.Reviews.Where(r => r.IsApproved).OrderByDescending(r => r.CreatedDate))
+            .FirstOrDefaultAsync(b => b.Id == id);
+        if (book == null)
+            return null;
+
+        var reviews = book.Reviews.ToList();
+        var collections = userId == null
+            ? Array.Empty<BookCollection>()
+            : (await _context.BookCollections.AsNoTracking().Include(c => c.Books)
+                .Where(c => c.UserId == userId).ToListAsync()).ToArray();
+        var progress = userId == null ? null : await _context.BookReadingProgress.AsNoTracking()
+            .SingleOrDefaultAsync(p => p.UserId == userId && p.BookId == id);
+        var isFavorite = userId != null && await _context.BookFavorites
+            .AnyAsync(f => f.UserId == userId && f.BookId == id);
+
+        return new BookDetailsViewModel
+        {
+            Book = book,
+            AverageRating = reviews.Count == 0 ? 0 : reviews.Average(r => r.Rating),
+            ReviewCount = reviews.Count,
+            IsFavorite = isFavorite,
+            ReadingProgress = progress,
+            Collections = collections
+        };
+    }
+
+    public async Task<IReadOnlyList<Book>> GetFavoritesAsync(string userId)
+    {
+        return await _context.Books.AsNoTracking()
+            .Include(b => b.Author)
+            .Include(b => b.Category)
+            .Where(b => _context.BookFavorites.Any(f => f.UserId == userId && f.BookId == b.Id))
+            .OrderBy(b => b.Title)
+            .ToListAsync();
+    }
+
+    public async Task<SelectList> GetAuthorOptionsAsync(int? selectedAuthorId = null)
+    {
+        var authors = await _context.Authors.AsNoTracking().ToListAsync();
+        return new SelectList(authors, "Id", "Name", selectedAuthorId);
+    }
+
+    public async Task<SelectList> GetCategoryOptionsAsync(int? selectedCategoryId = null)
+    {
+        var categories = await _context.Categories.AsNoTracking().ToListAsync();
+        return new SelectList(categories, "Id", "Name", selectedCategoryId);
+    }
+
+    public Task<bool> BookExistsAsync(int id) => _context.Books.AnyAsync(b => b.Id == id);
+
     public Task<Book?> GetBookAsync(int id, bool includeCatalogData = false)
     {
         var books = _context.Books.AsNoTracking().AsQueryable();

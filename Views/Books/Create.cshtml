@@ -1,4 +1,4 @@
-@model BookNest.Models.Book
+@model BookNest.ViewModels.BookFormViewModel
 
 @{
     ViewData["Title"] = "Add New Book";
@@ -86,7 +86,7 @@
 
                 <select asp-for="AuthorId"
                         class="form-select @(Html.ValidationMessageFor(m => m.AuthorId) != null ? "is-invalid" : "")"
-                        asp-items="ViewBag.AuthorId"
+                        asp-items="Model.Authors"
                         required>
                     <option value="">-- Select Author --</option>
                 </select>
@@ -102,7 +102,7 @@
 
                 <select asp-for="CategoryId"
                         class="form-select @(Html.ValidationMessageFor(m => m.CategoryId) != null ? "is-invalid" : "")"
-                        asp-items="ViewBag.CategoryId"
+                        asp-items="Model.Categories"
                         required>
                     <option value="">-- Select Category --</option>
                 </select>

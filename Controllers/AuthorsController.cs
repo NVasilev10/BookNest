@@ -1,5 +1,6 @@
 using BookNest.Models;
 using BookNest.Services;
+using BookNest.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,10 +18,19 @@ namespace BookNest.Controllers
         // GET: Authors
         public async Task<IActionResult> Index(string? searchString)
         {
-            if (!string.IsNullOrWhiteSpace(searchString))
-                ViewData["SearchString"] = searchString;
-
-            return View(await _catalog.SearchAuthorsAsync(searchString));
+            var authors = await _catalog.SearchAuthorsAsync(searchString);
+            var model = new AuthorIndexViewModel
+            {
+                SearchString = searchString,
+                Authors = authors.Select(author => new AuthorListItemViewModel
+                {
+                    Id = author.Id,
+                    Name = author.Name,
+                    Biography = author.Biography,
+                    BookCount = author.Books.Count
+                }).ToList()
+            };
+            return View(model);
         }
 
         // GET: Authors/Details/5
@@ -45,24 +55,22 @@ namespace BookNest.Controllers
         [Authorize(Roles = "Administrator")]
         public IActionResult Create()
         {
-            return View();
+            return View(new AuthorFormViewModel());
         }
 
         // POST: Authors/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Administrator")]
-        public async Task<IActionResult> Create(
-            [Bind("Id,Name,Biography")] Author author)
+        public async Task<IActionResult> Create(AuthorFormViewModel model)
         {
             if (ModelState.IsValid)
             {
-                await _catalog.CreateAuthorAsync(author);
-
+                await _catalog.CreateAuthorAsync(new Author { Name = model.Name, Biography = model.Biography });
                 return RedirectToAction(nameof(Index));
             }
 
-            return View(author);
+            return View(model);
         }
 
         // GET: Authors/Edit/5
@@ -81,31 +89,30 @@ namespace BookNest.Controllers
                 return NotFound();
             }
 
-            return View(author);
+            return View(new AuthorFormViewModel { Id = author.Id, Name = author.Name, Biography = author.Biography });
         }
 
         // POST: Authors/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Administrator")]
-        public async Task<IActionResult> Edit(
-            int id,
-            [Bind("Id,Name,Biography")] Author author)
+        public async Task<IActionResult> Edit(int id, AuthorFormViewModel model)
         {
-            if (id != author.Id)
+            if (id != model.Id)
             {
                 return NotFound();
             }
 
             if (ModelState.IsValid)
             {
+                var author = new Author { Id = model.Id, Name = model.Name, Biography = model.Biography };
                 if (!await _catalog.UpdateAuthorAsync(author))
                     return NotFound();
 
                 return RedirectToAction(nameof(Index));
             }
 
-            return View(author);
+            return View(model);
         }
 
         // GET: Authors/Delete/5
