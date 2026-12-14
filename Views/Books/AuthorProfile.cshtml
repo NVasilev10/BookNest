@@ -1,30 +1,27 @@
-@model BookNest.Models.Author
+@model AuthorProfileViewModel
 
 @{
-	ViewData["Title"] = "Author Profile - " + Model.Name;
-	var books = ViewBag.Books as List<BookNest.Models.Book> ?? new List<BookNest.Models.Book>();
-	var authorStats = ViewBag.AuthorStats as Dictionary<string, object>;
+	ViewData["Title"] = "Author Profile - " + Model.Author.Name;
+	var books = Model.Books;
 }
 
 <div class="container mt-4">
 	<div class="row mb-4">
 		<div class="col-md-8">
-			<h1>@Model.Name</h1>
-			@if (!string.IsNullOrEmpty(Model.Biography))
+			<h1>@Model.Author.Name</h1>
+			@if (!string.IsNullOrEmpty(Model.Author.Biography))
 			{
-				<p class="text-muted">@Model.Biography</p>
+				<p class="text-muted">@Model.Author.Biography</p>
 			}
 		</div>
 	</div>
 
-	@if (authorStats != null)
-	{
-		<div class="row mb-4">
+	<div class="row mb-4">
 			<div class="col-md-3">
 				<div class="card text-center">
 					<div class="card-body">
 						<h5 class="card-title">📚 Books</h5>
-						<h2>@authorStats["TotalBooks"]</h2>
+						<h2>@Model.Books.Count</h2>
 					</div>
 				</div>
 			</div>
@@ -32,7 +29,7 @@
 				<div class="card text-center">
 					<div class="card-body">
 						<h5 class="card-title">⭐ Avg Rating</h5>
-						<h2>@((double)authorStats["AverageRating"]).ToString("F1")</h2>
+						<h2>@Model.AverageRating.ToString("F1")</h2>
 					</div>
 				</div>
 			</div>
@@ -40,7 +37,7 @@
 				<div class="card text-center">
 					<div class="card-body">
 						<h5 class="card-title">📝 Reviews</h5>
-						<h2>@authorStats["TotalReviews"]</h2>
+						<h2>@Model.TotalReviews</h2>
 					</div>
 				</div>
 			</div>
@@ -48,14 +45,13 @@
 				<div class="card text-center">
 					<div class="card-body">
 						<h5 class="card-title">💬 Comments</h5>
-						<h2>@authorStats["TotalComments"]</h2>
+						<h2>@Model.TotalComments</h2>
 					</div>
 				</div>
 			</div>
 		</div>
-	}
 
-	<h2 class="mt-4">Books by @Model.Name</h2>
+	<h2 class="mt-4">Books by @Model.Author.Name</h2>
 
 	@if (books.Any())
 	{

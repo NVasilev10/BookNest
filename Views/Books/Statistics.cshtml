@@ -1,16 +1,16 @@
-@model dynamic
+@model BookStatisticsViewModel
 
 @{
 	ViewData["Title"] = "Book Statistics";
-	int totalBooks = (int)ViewData["TotalBooks"];
-	int totalAuthors = (int)ViewData["TotalAuthors"];
-	int totalCategories = (int)ViewData["TotalCategories"];
-	int totalFavorites = (int)ViewData["TotalFavorites"];
-	int totalReviews = (int)ViewData["TotalReviews"];
-	double averageRating = (double)ViewData["AverageRating"];
-	var popularAuthors = (List<BookNest.Models.Author>)ViewData["PopularAuthors"];
-	var popularCategories = (List<BookNest.Models.Category>)ViewData["PopularCategories"];
-	var topRatedBooks = (List<BookNest.Models.Book>)ViewData["TopRatedBooks"];
+	var totalBooks = Model.TotalBooks;
+	var totalAuthors = Model.TotalAuthors;
+	var totalCategories = Model.TotalCategories;
+	var totalFavorites = Model.TotalFavorites;
+	var totalReviews = Model.TotalReviews;
+	var averageRating = Model.AverageRating;
+	var popularAuthors = Model.PopularAuthors;
+	var popularCategories = Model.PopularCategories;
+	var topRatedBooks = Model.TopRatedBooks;
 }
 
 <div class="mb-4">
@@ -94,10 +94,10 @@
 						<div class="d-flex justify-content-between align-items-center p-3 bg-light rounded">
 							<div>
 								<h6 class="mb-1">@author.Name</h6>
-								<small class="text-muted">@author.Biography</small>
+								<small class="text-muted">@author.Description</small>
 							</div>
 							<div class="text-end">
-								<span class="badge bg-primary">@author.Books.Count book@(author.Books.Count != 1 ? "s" : "")</span>
+								<span class="badge bg-primary">@author.BookCount book@(author.BookCount != 1 ? "s" : "")</span>
 							</div>
 						</div>
 					</div>
@@ -129,7 +129,7 @@
 								<small class="text-muted">@category.Description</small>
 							</div>
 							<div class="text-end">
-								<span class="badge bg-danger">@category.Books.Count book@(category.Books.Count != 1 ? "s" : "")</span>
+								<span class="badge bg-danger">@category.BookCount book@(category.BookCount != 1 ? "s" : "")</span>
 							</div>
 						</div>
 					</div>
@@ -165,16 +165,15 @@
 					<tbody>
 						@foreach (var book in topRatedBooks)
 						{
-							var bookRating = book.Reviews.Any() ? book.Reviews.Average(r => r.Rating) : 0;
 							<tr>
 								<td><strong>@book.Title</strong></td>
-								<td>@book.Author?.Name</td>
+								<td>@book.AuthorName</td>
 								<td>
 									<span class="text-warning">★</span>
-									@bookRating.ToString("F1") / 5
+									@book.AverageRating.ToString("F1") / 5
 								</td>
 								<td>
-									<span class="badge bg-info">@book.Reviews.Count</span>
+									<span class="badge bg-info">@book.ReviewCount</span>
 								</td>
 								<td>
 									<a asp-action="Details" asp-route-id="@book.Id" class="btn btn-sm btn-outline-primary">

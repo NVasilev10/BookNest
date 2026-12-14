@@ -24,8 +24,9 @@ public class BookCollectionService : IBookCollectionService
     public Task<BookCollection?> GetOwnedWithBooksAsync(int collectionId, string userId)
     {
         return _context.BookCollections
+            .AsNoTracking()
             .Include(collection => collection.Books)
-                .ThenInclude(book => book.Reviews)
+                .ThenInclude(book => book.Reviews.Where(review => review.IsApproved))
             .Include(collection => collection.Books)
                 .ThenInclude(book => book.Author)
             .FirstOrDefaultAsync(collection => collection.Id == collectionId && collection.UserId == userId);

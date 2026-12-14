@@ -56,6 +56,11 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.AddScoped<IBookCatalogService, BookCatalogService>();
 builder.Services.AddScoped<IBookCollectionService, BookCollectionService>();
 builder.Services.AddScoped<IReviewService, ReviewService>();
+builder.Services.AddScoped<ILibraryStatisticsService, LibraryStatisticsService>();
+builder.Services.AddScoped<IBookExportService, BookExportService>();
+builder.Services.AddScoped<ICatalogManagementService, CatalogManagementService>();
+builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
+builder.Services.AddScoped<IReadingProgressService, ReadingProgressService>();
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 
@@ -78,9 +83,14 @@ try
         {
             if (!await roleManager.RoleExistsAsync(role))
             {
-                await roleManager.CreateAsync(new IdentityRole(role));
+                var result = await roleManager.CreateAsync(new IdentityRole(role));
+                if (!result.Succeeded)
+                    throw new InvalidOperationException($"Failed to create role {role}: {string.Join(", ", result.Errors.Select(e => e.Description))}");
             }
         }
+
+        var seedSampleBooks = !dbContext.Authors.Any() && !dbContext.Categories.Any() && !dbContext.Books.Any();
+        await using var catalogTransaction = await dbContext.Database.BeginTransactionAsync();
 
         // Seed Authors
         if (!dbContext.Authors.Any())
@@ -156,20 +166,33 @@ try
             dbContext.Categories.AddRange(categories);
             dbContext.SaveChanges();
         }
+
+        if (seedSampleBooks)
+        {
+            var authors = await dbContext.Authors.ToDictionaryAsync(a => a.Name);
+            var categories = await dbContext.Categories.ToDictionaryAsync(c => c.Name);
+            dbContext.Books.AddRange(
+                new Book { Title = "To Kill a Mockingbird", PublishedYear = 1960, AuthorId = authors["Harper Lee"].Id, CategoryId = categories["Fiction"].Id },
+                new Book { Title = "1984", PublishedYear = 1949, AuthorId = authors["George Orwell"].Id, CategoryId = categories["Science Fiction"].Id },
+                new Book { Title = "Pride and Prejudice", PublishedYear = 1813, AuthorId = authors["Jane Austen"].Id, CategoryId = categories["Romance"].Id });
+            await dbContext.SaveChangesAsync();
+        }
+        await catalogTransaction.CommitAsync();
     }
 }
 catch (Exception ex)
 {
-    Console.WriteLine($"Error seeding database: {ex.Message}");
+    app.Logger.LogError(ex, "Database migration or seeding failed");
+    throw;
 }
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
-    app.UseStatusCodePagesWithReExecute("/error/{0}");
+    app.UseExceptionHandler("/error/500");
     app.UseHsts();
 }
+app.UseStatusCodePagesWithReExecute("/error/{0}");
 
 app.UseHttpsRedirection();
 app.UseRouting();

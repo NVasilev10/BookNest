@@ -24,12 +24,17 @@ namespace BookNest.Data
 
         public DbSet<BookFavorite> BookFavorites { get; set; }
 
+        public DbSet<BookReadingProgress> BookReadingProgress { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
             modelBuilder.Entity<BookFavorite>()
                 .HasKey(f => new { f.UserId, f.BookId });
+
+            modelBuilder.Entity<BookReadingProgress>()
+                .HasKey(p => new { p.UserId, p.BookId });
 
             // Configure many-to-many relationship between Book and BookCollection
             modelBuilder.Entity<Book>()

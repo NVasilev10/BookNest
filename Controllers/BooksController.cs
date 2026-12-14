@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using BookNest.Data;
 using BookNest.Models;
 using BookNest.Services;
+using BookNest.ViewModels;
 
 namespace BookNest.Controllers
 {
@@ -15,17 +16,26 @@ namespace BookNest.Controllers
         private readonly IBookCatalogService _bookCatalogService;
         private readonly IBookCollectionService _bookCollectionService;
         private readonly IReviewService _reviewService;
+        private readonly ILibraryStatisticsService _statistics;
+        private readonly IBookExportService _export;
+        private readonly IReadingProgressService _readingProgress;
 
         public BooksController(
             ApplicationDbContext context,
             IBookCatalogService bookCatalogService,
             IBookCollectionService bookCollectionService,
-            IReviewService reviewService)
+            IReviewService reviewService,
+            ILibraryStatisticsService statistics,
+            IBookExportService export,
+            IReadingProgressService readingProgress)
         {
             _context = context;
             _bookCatalogService = bookCatalogService;
             _bookCollectionService = bookCollectionService;
             _reviewService = reviewService;
+            _statistics = statistics;
+            _export = export;
+            _readingProgress = readingProgress;
         }
 
         // GET: Books
@@ -38,103 +48,9 @@ namespace BookNest.Controllers
             int pageNumber = 1,
             int pageSize = 6)
         {
-            // Validate page number
-            if (pageNumber < 1)
-                pageNumber = 1;
-
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var favoriteBookIds = _context.BookFavorites.Where(f => f.UserId == userId).Select(f => f.BookId);
-            var books = _context.Books
-                .Include(b => b.Author)
-                .Include(b => b.Category)
-                .Include(b => b.Reviews)
-                .AsQueryable();
-
-            // 🔍 Advanced Search - search by title, description, and author name
-            if (!string.IsNullOrWhiteSpace(searchString))
-            {
-                var lowerSearch = searchString.ToLower();
-                books = books.Where(b => 
-                    b.Title.ToLower().Contains(lowerSearch) ||
-                    b.Description.ToLower().Contains(lowerSearch) ||
-                    b.Author.Name.ToLower().Contains(lowerSearch)
-                );
-            }
-
-            // ✍️ Filter by Author
-            if (authorId.HasValue)
-            {
-                books = books.Where(b => b.AuthorId == authorId.Value);
-            }
-
-            // 🏷️ Filter by Category
-            if (categoryId.HasValue)
-            {
-                books = books.Where(b => b.CategoryId == categoryId.Value);
-            }
-
-            // ⭐ Favorites only
-            if (favoritesOnly)
-            {
-                books = books.Where(b => favoriteBookIds.Contains(b.Id));
-            }
-
-            // 📊 Apply sorting
-            IQueryable<Book> sortedBooks = sortBy?.ToLower() switch
-            {
-                "rating_high" => books.OrderByDescending(b => 
-                    b.Reviews.Any() ? b.Reviews.Average(r => r.Rating) : 0),
-                "rating_low" => books.OrderBy(b => 
-                    b.Reviews.Any() ? b.Reviews.Average(r => r.Rating) : 0),
-                "newest" => books.OrderByDescending(b => b.PublishedYear),
-                "oldest" => books.OrderBy(b => b.PublishedYear),
-                _ => books.OrderBy(b => b.Title) // Default: sort by title
-            };
-
-            // Get total count before pagination
-            var totalCount = await sortedBooks.CountAsync();
-
-            // Get total favorites count
-            var favoritesCount = await favoriteBookIds.CountAsync();
-            ViewData["FavoriteBookIds"] = (await favoriteBookIds.ToListAsync()).ToHashSet();
-
-            // Apply pagination
-            var paginatedBooks = await sortedBooks
-                .Skip((pageNumber - 1) * pageSize)
-                .Take(pageSize)
-                .ToListAsync();
-
-            // Calculate total pages
-            var totalPages = (int)Math.Ceiling((double)totalCount / pageSize);
-
-            // Dropdown Authors
-            ViewData["Authors"] = new SelectList(
-                await _context.Authors.ToListAsync(),
-                "Id",
-                "Name",
-                authorId
-            );
-
-            // Dropdown Categories
-            ViewData["Categories"] = new SelectList(
-                await _context.Categories.ToListAsync(),
-                "Id",
-                "Name",
-                categoryId
-            );
-
-            ViewData["SearchString"] = searchString;
-            ViewData["FavoritesOnly"] = favoritesOnly;
-            ViewData["SortBy"] = sortBy;
-            ViewData["ResultCount"] = totalCount;
-            ViewData["FavoritesCount"] = favoritesCount;
-            ViewData["PageNumber"] = pageNumber;
-            ViewData["TotalPages"] = totalPages;
-            ViewData["PageSize"] = pageSize;
-            ViewData["HasPreviousPage"] = pageNumber > 1;
-            ViewData["HasNextPage"] = pageNumber < totalPages;
-
-            return View(paginatedBooks);
+            var model = await _bookCatalogService.GetPageAsync(searchString, authorId, categoryId, favoritesOnly, sortBy, pageNumber, pageSize, userId);
+            return View(model);
         }
 
         // GET: Books/Favorites
@@ -162,9 +78,10 @@ namespace BookNest.Controllers
             }
 
             var book = await _context.Books
+                .AsNoTracking()
                 .Include(b => b.Author)
                 .Include(b => b.Category)
-                .Include(b => b.Reviews.OrderByDescending(r => r.CreatedDate))
+                .Include(b => b.Reviews.Where(r => r.IsApproved).OrderByDescending(r => r.CreatedDate))
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (book == null)
@@ -185,8 +102,36 @@ namespace BookNest.Controllers
                 : await _bookCollectionService.GetForUserAsync(userId);
             ViewData["Collections"] = collections;
             ViewData["IsFavorite"] = userId != null && await _context.BookFavorites.AnyAsync(f => f.UserId == userId && f.BookId == book.Id);
+            ViewData["ReadingProgress"] = userId == null ? null : await _context.BookReadingProgress.AsNoTracking()
+                .SingleOrDefaultAsync(p => p.UserId == userId && p.BookId == book.Id);
 
             return View(book);
+        }
+
+        [Authorize]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateReadingProgress(int id, ReadingProgressInputModel input)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null)
+                return Challenge();
+            if (ModelState.IsValid)
+            {
+                var result = await _readingProgress.SaveAsync(id, userId, input);
+                if (result == ReadingProgressResult.BookNotFound)
+                    return NotFound();
+                if (result == ReadingProgressResult.InvalidPages || result == ReadingProgressResult.InvalidPagesAndDates)
+                    ModelState.AddModelError(nameof(input.PagesRead), "Pages read must be valid and cannot exceed the book's total pages.");
+                if (result == ReadingProgressResult.InvalidDates || result == ReadingProgressResult.InvalidPagesAndDates)
+                    ModelState.AddModelError(nameof(input.FinishDate), "The finish date cannot be before the start date.");
+                if (result == ReadingProgressResult.InvalidStatus)
+                    ModelState.AddModelError(nameof(input.Status), "Invalid reading status.");
+            }
+
+            if (!ModelState.IsValid)
+                TempData["ProgressError"] = "Check the status, page count and dates. Pages read cannot exceed total pages, and the finish date cannot precede the start date.";
+            return RedirectToAction(nameof(Details), new { id });
         }
 
         // GET: Books/Create
@@ -219,26 +164,15 @@ namespace BookNest.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Administrator")]
-        public async Task<IActionResult> Create(Book book)
+        public async Task<IActionResult> Create([Bind("Title,Description,PublishedYear,ImageUrl,AuthorId,CategoryId,TotalPages")] Book book)
         {
-            // Remove IsFavorite and Author/Category navigation properties from ModelState
-            ModelState.Remove("IsFavorite");
             ModelState.Remove("Author");
             ModelState.Remove("Category");
 
             if (ModelState.IsValid)
             {
-                try
-                {
-                    _context.Add(book);
-                    await _context.SaveChangesAsync();
-
-                    return RedirectToAction(nameof(Index));
-                }
-                catch (Exception ex)
-                {
-                    ModelState.AddModelError("", $"Error saving book: {ex.Message}");
-                }
+                await _bookCatalogService.CreateBookAsync(book);
+                return RedirectToAction(nameof(Index));
             }
 
             // Populate dropdowns again for display
@@ -271,7 +205,7 @@ namespace BookNest.Controllers
                 return NotFound();
             }
 
-            var book = await _context.Books.FindAsync(id);
+            var book = await _bookCatalogService.GetBookAsync(id.Value);
 
             if (book == null)
             {
@@ -301,7 +235,7 @@ namespace BookNest.Controllers
         [Authorize(Roles = "Administrator")]
         public async Task<IActionResult> Edit(
             int id,
-            [Bind("Id,Title,Description,PublishedYear,ImageUrl,AuthorId,CategoryId,Status,TotalPages,PagesRead,StartDate,FinishDate")]
+            [Bind("Id,Title,Description,PublishedYear,ImageUrl,AuthorId,CategoryId,TotalPages")]
             Book book)
         {
             if (id != book.Id)
@@ -315,20 +249,9 @@ namespace BookNest.Controllers
 
             if (ModelState.IsValid)
             {
-                try
-                {
-                    var existingBook = await _context.Books.FindAsync(id);
-                    if (existingBook == null)
-                        return NotFound();
-                    _context.Entry(existingBook).CurrentValues.SetValues(book);
-                    _context.Entry(existingBook).Property(b => b.IsFavorite).IsModified = false;
-                    await _context.SaveChangesAsync();
-                    return RedirectToAction(nameof(Index));
-                }
-                catch (Exception ex)
-                {
-                    ModelState.AddModelError("", $"Error saving book: {ex.Message}");
-                }
+                if (!await _bookCatalogService.UpdateBookAsync(book))
+                    return NotFound();
+                return RedirectToAction(nameof(Index));
             }
 
             // Populate dropdowns again for display
@@ -345,10 +268,7 @@ namespace BookNest.Controllers
                 return NotFound();
             }
 
-            var book = await _context.Books
-                .Include(b => b.Author)
-                .Include(b => b.Category)
-                .FirstOrDefaultAsync(m => m.Id == id);
+            var book = await _bookCatalogService.GetBookAsync(id.Value, includeCatalogData: true);
 
             if (book == null)
             {
@@ -364,14 +284,7 @@ namespace BookNest.Controllers
         [Authorize(Roles = "Administrator")]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var book = await _context.Books.FindAsync(id);
-
-            if (book != null)
-            {
-                _context.Books.Remove(book);
-                await _context.SaveChangesAsync();
-            }
-
+            await _bookCatalogService.DeleteBookAsync(id);
             return RedirectToAction(nameof(Index));
         }
 
@@ -405,53 +318,8 @@ namespace BookNest.Controllers
         // GET: Books/Statistics
         public async Task<IActionResult> Statistics()
         {
-            // Total counts
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var totalBooks = await _context.Books.CountAsync();
-            var totalAuthors = await _context.Authors.CountAsync();
-            var totalCategories = await _context.Categories.CountAsync();
-            var totalFavorites = await _context.BookFavorites.CountAsync(f => f.UserId == userId);
-            var totalReviews = await _context.Reviews.CountAsync();
-
-            // Popular authors (by book count)
-            var popularAuthors = await _context.Authors
-                .Include(a => a.Books)
-                .OrderByDescending(a => a.Books.Count)
-                .Take(5)
-                .ToListAsync();
-
-            // Popular categories (by book count)
-            var popularCategories = await _context.Categories
-                .Include(c => c.Books)
-                .OrderByDescending(c => c.Books.Count)
-                .Take(5)
-                .ToListAsync();
-
-            // Top rated books
-            var topRatedBooks = await _context.Books
-                .Include(b => b.Reviews)
-                .Include(b => b.Author)
-                .Where(b => b.Reviews.Any())
-                .OrderByDescending(b => b.Reviews.Average(r => r.Rating))
-                .Take(5)
-                .ToListAsync();
-
-            // Average rating across all books
-            var averageRating = await _context.Reviews.AnyAsync() 
-                ? _context.Reviews.Average(r => r.Rating) 
-                : 0;
-
-            ViewData["TotalBooks"] = totalBooks;
-            ViewData["TotalAuthors"] = totalAuthors;
-            ViewData["TotalCategories"] = totalCategories;
-            ViewData["TotalFavorites"] = totalFavorites;
-            ViewData["TotalReviews"] = totalReviews;
-            ViewData["AverageRating"] = averageRating;
-            ViewData["PopularAuthors"] = popularAuthors;
-            ViewData["PopularCategories"] = popularCategories;
-            ViewData["TopRatedBooks"] = topRatedBooks;
-
-            return View();
+            return View(await _statistics.GetBookStatisticsAsync(userId));
         }
 
         // GET: Books/ExportAsCsv
@@ -463,55 +331,9 @@ namespace BookNest.Controllers
             string sortBy = "title")
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var favoriteBookIds = _context.BookFavorites.Where(f => f.UserId == userId).Select(f => f.BookId);
-            var books = _context.Books
-                .Include(b => b.Author)
-                .Include(b => b.Category)
-                .Include(b => b.Reviews)
-                .AsQueryable();
-
-            // Apply same filters as Index
-            if (!string.IsNullOrWhiteSpace(searchString))
-            {
-                var lowerSearch = searchString.ToLower();
-                books = books.Where(b =>
-                    b.Title.ToLower().Contains(lowerSearch) ||
-                    b.Description.ToLower().Contains(lowerSearch) ||
-                    b.Author.Name.ToLower().Contains(lowerSearch)
-                );
-            }
-
-            if (authorId.HasValue)
-            {
-                books = books.Where(b => b.AuthorId == authorId.Value);
-            }
-
-            if (categoryId.HasValue)
-            {
-                books = books.Where(b => b.CategoryId == categoryId.Value);
-            }
-
-            if (favoritesOnly)
-            {
-                books = books.Where(b => favoriteBookIds.Contains(b.Id));
-            }
-
-            var booksToExport = await books.ToListAsync();
-            var favorites = (await favoriteBookIds.ToListAsync()).ToHashSet();
-
-            // Generate CSV
-            var csv = new System.Text.StringBuilder();
-            csv.AppendLine("Title,Author,Category,Published Year,Is Favorite,Average Rating");
-
-            foreach (var book in booksToExport)
-            {
-                var avgRating = book.Reviews.Any() ? book.Reviews.Average(r => r.Rating) : 0;
-                var line = $"\"{book.Title}\",\"{book.Author?.Name ?? "N/A"}\",\"{book.Category?.Name ?? "N/A"}\",{book.PublishedYear},{favorites.Contains(book.Id)},{avgRating}";
-                csv.AppendLine(line);
-            }
-
+            var csv = await _export.ExportCsvAsync(searchString, authorId, categoryId, favoritesOnly, sortBy, userId);
             var fileName = $"books_export_{DateTime.Now:yyyyMMdd_HHmmss}.csv";
-            return File(System.Text.Encoding.UTF8.GetBytes(csv.ToString()), "text/csv", fileName);
+            return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv", fileName);
         }
 
         // GET: Books/ExportAsJson
@@ -523,56 +345,7 @@ namespace BookNest.Controllers
             string sortBy = "title")
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var favoriteBookIds = _context.BookFavorites.Where(f => f.UserId == userId).Select(f => f.BookId);
-            var books = _context.Books
-                .Include(b => b.Author)
-                .Include(b => b.Category)
-                .Include(b => b.Reviews)
-                .AsQueryable();
-
-            // Apply same filters as Index
-            if (!string.IsNullOrWhiteSpace(searchString))
-            {
-                var lowerSearch = searchString.ToLower();
-                books = books.Where(b =>
-                    b.Title.ToLower().Contains(lowerSearch) ||
-                    b.Description.ToLower().Contains(lowerSearch) ||
-                    b.Author.Name.ToLower().Contains(lowerSearch)
-                );
-            }
-
-            if (authorId.HasValue)
-            {
-                books = books.Where(b => b.AuthorId == authorId.Value);
-            }
-
-            if (categoryId.HasValue)
-            {
-                books = books.Where(b => b.CategoryId == categoryId.Value);
-            }
-
-            if (favoritesOnly)
-            {
-                books = books.Where(b => favoriteBookIds.Contains(b.Id));
-            }
-
-            var booksToExport = await books.ToListAsync();
-            var favorites = (await favoriteBookIds.ToListAsync()).ToHashSet();
-
-            // Transform to export-friendly format
-            var exportData = booksToExport.Select(b => new
-            {
-                b.Id,
-                b.Title,
-                Author = b.Author?.Name ?? "N/A",
-                Category = b.Category?.Name ?? "N/A",
-                b.PublishedYear,
-                IsFavorite = favorites.Contains(b.Id),
-                AverageRating = b.Reviews.Any() ? Math.Round(b.Reviews.Average(r => r.Rating), 2) : 0,
-                ReviewCount = b.Reviews.Count
-            }).ToList();
-
-            var json = System.Text.Json.JsonSerializer.Serialize(exportData, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+            var json = await _export.ExportJsonAsync(searchString, authorId, categoryId, favoritesOnly, sortBy, userId);
             var fileName = $"books_export_{DateTime.Now:yyyyMMdd_HHmmss}.json";
             return File(System.Text.Encoding.UTF8.GetBytes(json), "application/json", fileName);
         }

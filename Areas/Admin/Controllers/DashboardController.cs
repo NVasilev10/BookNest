@@ -1,11 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using BookNest.Data;
 using BookNest.Models;
+using BookNest.Services;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
-using BookNest.ViewModels;
 
 namespace BookNest.Areas.Admin.Controllers
 {
@@ -13,39 +11,18 @@ namespace BookNest.Areas.Admin.Controllers
     [Authorize(Roles = "Administrator")]
     public class DashboardController : Controller
     {
-        private readonly ApplicationDbContext _context;
+        private readonly IAdminDashboardService _dashboard;
         private readonly UserManager<ApplicationUser> _userManager;
 
-        public DashboardController(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
+        public DashboardController(IAdminDashboardService dashboard, UserManager<ApplicationUser> userManager)
         {
-            _context = context;
+            _dashboard = dashboard;
             _userManager = userManager;
         }
 
         public async Task<IActionResult> Index()
         {
-            var users = await _userManager.Users
-                .OrderBy(user => user.UserName)
-                .ToListAsync();
-            var administratorIds = (await _userManager.GetUsersInRoleAsync("Administrator"))
-                .Select(user => user.Id)
-                .ToHashSet();
-
-            var model = new AdminDashboardViewModel
-            {
-                TotalBooks = await _context.Books.CountAsync(),
-                TotalAuthors = await _context.Authors.CountAsync(),
-                TotalCategories = await _context.Categories.CountAsync(),
-                TotalReviews = await _context.Reviews.CountAsync(),
-                TotalUsers = users.Count,
-                Users = users.Select(user => new AdminDashboardUserViewModel
-                {
-                    Id = user.Id,
-                    UserName = user.UserName,
-                    Email = user.Email,
-                    IsAdministrator = administratorIds.Contains(user.Id)
-                }).ToList()
-            };
+            var model = await _dashboard.GetDashboardAsync();
 
             ViewBag.Message = TempData["Message"];
             ViewBag.Error = TempData["Error"];

@@ -1,32 +1,26 @@
-using BookNest.Data;
 using BookNest.Models;
+using BookNest.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace BookNest.Controllers
 {
     public class AuthorsController : Controller
     {
-        private readonly ApplicationDbContext _context;
+        private readonly ICatalogManagementService _catalog;
 
-        public AuthorsController(ApplicationDbContext context)
+        public AuthorsController(ICatalogManagementService catalog)
         {
-            _context = context;
+            _catalog = catalog;
         }
 
         // GET: Authors
         public async Task<IActionResult> Index(string? searchString)
         {
-            var authors = _context.Authors.Include(a => a.Books).AsQueryable();
-
             if (!string.IsNullOrWhiteSpace(searchString))
-            {
-                authors = authors.Where(a => a.Name.Contains(searchString));
                 ViewData["SearchString"] = searchString;
-            }
 
-            return View(await authors.ToListAsync());
+            return View(await _catalog.SearchAuthorsAsync(searchString));
         }
 
         // GET: Authors/Details/5
@@ -37,9 +31,7 @@ namespace BookNest.Controllers
                 return NotFound();
             }
 
-            var author = await _context.Authors
-                .Include(a => a.Books)
-                .FirstOrDefaultAsync(a => a.Id == id);
+            var author = await _catalog.GetAuthorAsync(id.Value, includeBooks: true);
 
             if (author == null)
             {
@@ -65,8 +57,7 @@ namespace BookNest.Controllers
         {
             if (ModelState.IsValid)
             {
-                _context.Authors.Add(author);
-                await _context.SaveChangesAsync();
+                await _catalog.CreateAuthorAsync(author);
 
                 return RedirectToAction(nameof(Index));
             }
@@ -83,7 +74,7 @@ namespace BookNest.Controllers
                 return NotFound();
             }
 
-            var author = await _context.Authors.FindAsync(id);
+            var author = await _catalog.GetAuthorAsync(id.Value);
 
             if (author == null)
             {
@@ -108,20 +99,8 @@ namespace BookNest.Controllers
 
             if (ModelState.IsValid)
             {
-                try
-                {
-                    _context.Update(author);
-                    await _context.SaveChangesAsync();
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!AuthorExists(author.Id))
-                    {
-                        return NotFound();
-                    }
-
-                    throw;
-                }
+                if (!await _catalog.UpdateAuthorAsync(author))
+                    return NotFound();
 
                 return RedirectToAction(nameof(Index));
             }
@@ -138,8 +117,7 @@ namespace BookNest.Controllers
                 return NotFound();
             }
 
-            var author = await _context.Authors
-                .FirstOrDefaultAsync(a => a.Id == id);
+            var author = await _catalog.GetAuthorAsync(id.Value);
 
             if (author == null)
             {
@@ -155,20 +133,8 @@ namespace BookNest.Controllers
         [Authorize(Roles = "Administrator")]
         public async Task<IActionResult> DeleteConfirmed(int? id)
         {
-            var author = await _context.Authors.FindAsync(id);
-
-            if (author != null)
-            {
-                _context.Authors.Remove(author);
-                await _context.SaveChangesAsync();
-            }
-
+            await _catalog.DeleteAuthorAsync(id);
             return RedirectToAction(nameof(Index));
-        }
-
-        private bool AuthorExists(int id)
-        {
-            return _context.Authors.Any(a => a.Id == id);
         }
     }
 }

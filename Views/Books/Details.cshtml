@@ -96,53 +96,39 @@
 
                 </div>
 
-                <!-- Reading Progress Section -->
                 <div class="mb-4 p-3 bg-light rounded">
-                    <h6>📊 Reading Progress</h6>
-
-                    <div class="mb-3">
-                        <span class="badge bg-info">
-                            @{
-                                var statusDisplay = Model.Status switch
-                                {
-                                    BookNest.Models.ReadingStatus.WantToRead => "Want to Read",
-                                    BookNest.Models.ReadingStatus.Reading => "Reading",
-                                    BookNest.Models.ReadingStatus.Finished => "Finished ✅",
-                                    _ => "Unknown"
-                                };
-                            }
-                            @statusDisplay
-                        </span>
-                    </div>
-
-                    @if (Model.TotalPages.HasValue && Model.TotalPages > 0)
+                    <h6>📊 My Reading Progress</h6>
+                    @if (User.Identity?.IsAuthenticated == true)
                     {
-                        <div class="mb-3">
-                            <small class="text-muted">
-                                Progress: @Model.PagesRead / @Model.TotalPages pages
-                                (@Model.ProgressPercentage%)
-                            </small>
-                            <div class="progress mt-2" style="height: 24px;">
-                                <div class="progress-bar bg-success" 
-                                     role="progressbar" 
-                                     style="width: @Model.ProgressPercentage%"
-                                     aria-valuenow="@Model.ProgressPercentage" 
-                                     aria-valuemin="0" 
-                                     aria-valuemax="100">
-                                    @Model.ProgressPercentage%
-                                </div>
+                        var progress = ViewData["ReadingProgress"] as BookReadingProgress;
+                        var statusOptions = new SelectList(Html.GetEnumSelectList<ReadingStatus>(), "Value", "Text", ((int)(progress?.Status ?? ReadingStatus.WantToRead)).ToString());
+                        @if (TempData["ProgressError"] is string progressError)
+                        {
+                            <div class="alert alert-danger">@progressError</div>
+                        }
+                        <form asp-action="UpdateReadingProgress" asp-route-id="@Model.Id" method="post" class="row g-2">
+                            <div class="col-md-6">
+                                <label for="progressStatus" class="form-label">Status</label>
+                                <select id="progressStatus" name="Status" class="form-select" asp-items="statusOptions"></select>
                             </div>
-                        </div>
+                            <div class="col-md-6">
+                                <label for="pagesRead" class="form-label">Pages read @(Model.TotalPages.HasValue ? $"/ {Model.TotalPages}" : "")</label>
+                                <input id="pagesRead" name="PagesRead" type="number" min="0" max="@(Model.TotalPages ?? 10000)" value="@(progress?.PagesRead ?? 0)" class="form-control" required />
+                            </div>
+                            <div class="col-md-6">
+                                <label for="startDate" class="form-label">Start date</label>
+                                <input id="startDate" name="StartDate" type="date" value="@progress?.StartDate?.ToString("yyyy-MM-dd")" class="form-control" />
+                            </div>
+                            <div class="col-md-6">
+                                <label for="finishDate" class="form-label">Finish date</label>
+                                <input id="finishDate" name="FinishDate" type="date" value="@progress?.FinishDate?.ToString("yyyy-MM-dd")" class="form-control" />
+                            </div>
+                            <div class="col-12"><button type="submit" class="btn btn-primary">Save progress</button></div>
+                        </form>
                     }
-
-                    @if (Model.StartDate.HasValue)
+                    else
                     {
-                        <small class="text-muted d-block">🚀 Started: @Model.StartDate?.ToString("dd/MM/yyyy")</small>
-                    }
-
-                    @if (Model.FinishDate.HasValue)
-                    {
-                        <small class="text-muted d-block">✅ Finished: @Model.FinishDate?.ToString("dd/MM/yyyy")</small>
+                        <p class="mb-0">Sign in to track your reading progress.</p>
                     }
                 </div>
 
@@ -406,11 +392,9 @@
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                         Cancel
                     </button>
-                    <a asp-action="Delete"
-                       asp-route-id="@Model.Id"
-                       class="btn btn-danger">
-                        Yes, Delete Book
-                    </a>
+                    <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
+                        <button type="submit" class="btn btn-danger">Yes, Delete Book</button>
+                    </form>
                 </div>
             </div>
         </div>

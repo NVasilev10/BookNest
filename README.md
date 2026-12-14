@@ -23,20 +23,20 @@ BookNest implements advanced ASP.NET Core concepts and follows best practices fo
 - **Rating System:** 1-5 star rating system with user reviews
 - **Book Collections:** Create custom book collections
 - **Personal Library:** Track favorite books and mark as read
-- **Pagination:** Efficient data display with pagination
+- **Pagination:** Navigate catalog pages while retaining active filters and sort order; CSV/JSON exports use the same filters and order.
 
 ### User Features
 - **Registration and login:** Register an account and sign in using a username and password. New registrations are assigned the `User` role.
 - **Remember me:** Check the option at login to keep the session across application restarts. Without it, the session is invalidated when the application restarts.
 - **Personal library:** Signed-in users can manage favorites, collections and ratings.
-- **Reading progress:** Each book stores its reading status, page counts and dates. These fields are shared book data, not separate progress per user.
+- **Reading progress:** Signed-in users can save their own status, pages read and dates from a book's details page. Total pages remain shared catalog data. Old shared progress columns are retained but are not automatically assigned to any user because their owner is unknown.
 
 ### Admin Features
 - **Admin Dashboard:** Administrators see a link in the navigation bar and can open `/Admin` for statistics and quick actions.
 - **Catalog:** Add, edit and delete books, authors and categories from their respective pages. These actions require `Administrator`.
 - **Users:** Create accounts, edit names and email, reset passwords, delete accounts and manage `User` and `Administrator` roles under **Manage Users**.
 - **Roles:** The dashboard also lists users and provides buttons to grant or remove administrator access. The current administrator cannot remove their own administrator role or delete their own account.
-- **Reviews:** **Manage Reviews** lists reviews and supports deleting them and changing their approval status. Currently, changing approval status does **not** hide reviews from public book pages or exclude them from ratings; use deletion if a review must be removed.
+- **Reviews:** **Manage Reviews** lists all reviews and supports deleting them and changing approval status. New reviews are approved by default; unapproved reviews are excluded from public pages, exports and community ratings. Users can still see their own review history.
 
 ## Architecture
 
@@ -49,11 +49,12 @@ BookNest/
 │   └── Views/            # Admin views
 ├── Models/               # Entity models (Book, Author, Category, Review, etc.)
 ├── Views/                # Razor views (HTML/CSS UI)
-├── Data/                 # Database context and seeding
+├── Data/                 # Database context (seeding is in Program.cs)
 ├── Helpers/              # Helper classes (PaginatedList)
-├── ViewModels/           # View models for forms
+├── Services/             # Catalog, reading progress, collections, reviews, statistics and exports
+├── ViewModels/           # Form and reporting view models
 ├── Migrations/           # EF Core database migrations
-├── Tests/                # Unit tests
+├── Tests/                # Tests compiled into the web project
 └── wwwroot/              # Static files (CSS, JavaScript)
 ```
 
@@ -64,6 +65,7 @@ BookNest/
 - **Category** - Book categories
 - **Review** - User reviews and ratings
 - **BookCollection** - Custom user collections
+- **BookFavorite** and **BookReadingProgress** - Per-user favorites and reading progress
 
 ### Relationships
 - One Author to Many Books
@@ -172,8 +174,8 @@ Sign out and sign back in to refresh the role in the authentication cookie. The 
 - ASP.NET Razor validation messages
 
 ### Server-Side Validation
-- Data annotations on models
-- Custom validation logic
+- Data annotations and model binding
+- Reading progress page-count and date checks
 - Entity Framework constraints
 
 ## Security Features
@@ -189,13 +191,13 @@ Sign out and sign back in to refresh the role in the authentication cookie. The 
   - 404 Not Found page
   - 500 Internal Server Error page
   - General error page
-- **Exception Handling:** Global exception handler in middleware
+- **Exception Handling:** Production uses a global exception handler; development retains the developer exception page. Status-code pages are enabled in both environments.
 - **Logging:** Error logging for debugging
 
 ## Testing
 
 ### Unit Tests
-The `Tests` directory contains xUnit tests for selected book, author, category and review operations using the EF Core in-memory provider. These tests do not cover the full application or administrative workflows.
+The `Tests` directory is currently compiled into the web project. Its xUnit tests use EF Core InMemory for repository operations, author and category management, collection ownership, favorites, review moderation, catalog filtering, personal reading progress, statistics and CSV/JSON exports. Catalog queries are also checked for SQL Server translation without connecting to a database. The automated tests do not verify SQL execution, browser forms, migrations against a live database, or complete administrative workflows.
 
 ### Running Tests
 ```bash
@@ -204,7 +206,7 @@ dotnet test
 
 ## Seeding
 
-On startup, the application applies migrations and creates the `User` and `Administrator` roles if needed. If their tables are empty, it also adds five sample authors and six categories. It does not create an administrator account or sample books.
+On startup, the application applies migrations and creates the `User` and `Administrator` roles if needed. If their tables are empty, it also adds five sample authors and six categories. Three sample books are added only when the books, authors and categories tables were all empty at startup. Existing shared reading progress is retained in the database but is not assigned to a user. There is no default administrator account; follow the bootstrap instructions above.
 
 ## Performance Considerations
 
@@ -216,7 +218,6 @@ On startup, the application applies migrations and creates the `User` and `Admin
 ## Future Enhancements
 
 - Recommendation system based on ratings
-- Enforce review approval status on public pages and rating calculations
 - Import collections (CSV, JSON)
 - REST API for mobile clients
 - SignalR real-time notifications
@@ -262,284 +263,3 @@ For questions or issues, please open an issue on GitHub or contact the repositor
 ---
 
 **Version:** 1.0.0
-- View all user ratings (My Ratings)
-- Leave comments on book reviews
-- Manage book collections
-- Create custom book collections
-- Add/remove books from collections
-- View author profiles with statistics
-- Manage authors
-- Manage categories
-- Display statistics on the home page
-- **Track reading progress** (Want to Read, Currently Reading, Finished)
-- **Record pages read** and total pages for books
-- **Track reading dates** (start and finish dates)
-- **View reading statistics** (books reading, finished, want to read)
-- Server-side validation
-- Client-side validation
-- Responsive user interface using Bootstrap
-
-## Technologies
-
-- ASP.NET Core MVC
-- .NET
-- Entity Framework Core
-- SQL Server
-- Razor Views
-- Bootstrap
-- HTML5
-- CSS
-- C#
-
-## Project Structure
-
-The project follows the MVC architecture.
-
-```text
-BookNest
-│
-├── Controllers
-│   ├── HomeController.cs
-│   ├── BooksController.cs
-│   ├── AuthorsController.cs
-│   └── CategoriesController.cs
-│
-├── Data
-│   └── ApplicationDbContext.cs
-│
-├── Migrations
-│
-├── Models
-│   ├── Book.cs
-│   ├── Author.cs
-│   ├── Category.cs
-│   └── ErrorViewModel.cs
-│
-├── Views
-│   ├── Home
-│   ├── Books
-│   ├── Authors
-│   ├── Categories
-│   └── Shared
-│
-├── wwwroot
-│   ├── css
-│   ├── js
-│   └── lib
-│
-├── Program.cs
-├── appsettings.json
-└── BookNest.csproj
-```
-
-## Database
-
-BookNest uses Entity Framework Core with SQL Server (LocalDB).
-
-The main entities are:
-
-- Book
-- Author
-- Category
-- Review (for rating and comments)
-- BookCollection (for organizing books into custom collections)
-
-**Book Properties include:**
-- Basic info: Title, Description, PublishedYear, ImageUrl
-- Relationships: Author, Category
-- Favorites: IsFavorite boolean flag
-- Reading Progress Tracking:
-  - Status (WantToRead, Reading, Finished)
-  - TotalPages (total number of pages in the book)
-  - PagesRead (number of pages read)
-  - StartDate (when reading started)
-  - FinishDate (when reading was completed)
-  - ProgressPercentage (calculated as PagesRead / TotalPages)
-
-Relationships:
-- A Book belongs to an Author and a Category
-- A Book can have multiple Reviews
-- A Book can belong to multiple BookCollections (many-to-many)
-
-The project contains Entity Framework Core migrations that create and update the database schema.
-
-## Validation
-
-The application uses ASP.NET Core model validation.
-
-Examples include:
-
-- Book title is required
-- Book description has a maximum length
-- Published year must be within the allowed range
-- Image URL must be a valid URL when provided
-
-Validation is performed both on the server side and through client-side validation in the Razor views.
-
-## Getting Started
-
-### Requirements
-
-Before running the project, make sure you have:
-
-- .NET SDK installed
-- SQL Server or SQL Server LocalDB
-- Visual Studio or another compatible IDE
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/NVasilev10/BookNest.git
-```
-
-Open the project folder:
-
-```bash
-cd BookNest
-```
-
-### 2. Restore dependencies
-
-Run:
-
-```bash
-dotnet restore
-```
-
-### 3. Configure the database connection
-
-The database connection is configured in:
-
-```text
-appsettings.json
-```
-
-Check the `ConnectionStrings` section and make sure the configured SQL Server instance is available on your machine.
-
-If necessary, update the connection string according to your local SQL Server or SQL Server LocalDB installation.
-
-### 4. Apply Entity Framework migrations
-
-Run:
-
-```bash
-dotnet ef database update
-```
-
-This will create or update the database using the migrations included in the project.
-
-If the `dotnet ef` command is not installed, install it with:
-
-```bash
-dotnet tool install --global dotnet-ef
-```
-
-Then run:
-
-```bash
-dotnet ef database update
-```
-
-### 5. Run the application
-
-Start the application with:
-
-```bash
-dotnet run
-```
-
-Alternatively, the project can be started directly from Visual Studio.
-
-## Configuration and Credentials
-
-The project is intended to run with a local SQL Server or SQL Server LocalDB configuration.
-
-The database connection string is stored in `appsettings.json`.
-
-If a different SQL Server instance is used, update the connection string before running the Entity Framework migrations.
-
-No external API keys or additional application credentials are required for the main functionality of the project.
-
-## Navigation
-
-The application provides navigation between the main sections:
-
-- Home
-- Books
-- Authors
-- Categories
-
-Administrators can access catalog CRUD operations through the corresponding pages and the Admin Dashboard. Other users can browse the catalog and use personal features after signing in.
-
-## Books
-
-The Books section is the main part of the application.
-
-Users can:
-
-- See all books  
-- Search by title, description, and author name
-- Sort by title, rating, or publish date
-- Filter by author
-- Filter by category
-- Show only favorite books
-- Rate books (1-5 stars)
-- Manage reviews with comments
-- View My Ratings - all books user has rated
-- Create and manage book collections
-- Add/remove books from collections
-- View book details with reviews and average rating
-- Administrators can add, edit and delete books
-- Mark a book as favorite
-- View author profiles
-
-## Authors
-
-The Authors section allows users to browse authors; administrators can manage them.
-
-Available operations include:
-
-- View authors
-- Add an author
-- Edit an author
-- View author details
-- Delete an author
-
-## Categories
-
-The Categories section allows users to browse categories; administrators can manage them.
-
-Available operations include:
-
-- View categories
-- Add a category
-- Edit a category
-- View category details
-- Delete a category
-
-## Home Page
-
-The home page provides an overview of the collection, including statistics such as:
-
-- Total number of books
-- Number of favorite books
-- Number of authors
-- Number of categories
-- **Books by reading status:**
-  - Books user wants to read
-  - Books currently being read
-  - Books finished
-- **Reading statistics:**
-  - Total pages read across all books
-- Recent books (last 6 added)
-- Favorite books (latest 6)
-
-## GitHub Repository
-
-The source code is available here:
-
-https://github.com/NVasilev10/BookNest
-
-## License
-
-This project was created for educational purposes as part of an ASP.NET Core MVC project assignment.

@@ -24,6 +24,66 @@ public class ServiceTests
     }
 
     [Fact]
+    public async Task Search_UsesApprovedRatingsAndTracksApprovalChanges()
+    {
+        await using var context = CreateContext();
+        await SeedUserAndBookAsync(context, "user-1");
+        context.Books.Add(new Book { Id = 2, Title = "Another Book", PublishedYear = 2021, AuthorId = 1, CategoryId = 1 });
+        context.Reviews.AddRange(
+            new Review { BookId = 1, Rating = 2, IsApproved = true },
+            new Review { BookId = 1, Rating = 5, IsApproved = false },
+            new Review { BookId = 2, Rating = 3, IsApproved = true });
+        await context.SaveChangesAsync();
+        var catalog = new BookCatalogService(context);
+
+        var books = await catalog.Search(null, null, null, false, "rating_high", null).ToListAsync();
+        Assert.Equal(new[] { 2, 1 }, books.Select(b => b.Id));
+        Assert.Equal(new[] { 2 }, books[1].Reviews.Select(r => r.Rating));
+
+        var hidden = await context.Reviews.SingleAsync(r => r.BookId == 1 && r.Rating == 5);
+        Assert.True(await new ReviewService(context).SetApprovalAsync(hidden.Id, true));
+        books = await catalog.Search(null, null, null, false, "rating_high", null).ToListAsync();
+        Assert.Equal(new[] { 1, 2 }, books.Select(b => b.Id));
+        Assert.Equal(3.5, books[0].Reviews.Average(r => r.Rating));
+    }
+
+    [Theory]
+    [InlineData("rating_high")]
+    [InlineData("rating_low")]
+    [InlineData("newest")]
+    [InlineData("oldest")]
+    [InlineData("title")]
+    public void Search_TranslatesToSqlServer(string sortBy)
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer("Server=localhost;Database=BookNestTranslation;Trusted_Connection=True;TrustServerCertificate=True")
+            .Options;
+        using var context = new ApplicationDbContext(options);
+
+        var sql = new BookCatalogService(context).Search("book", 1, 2, true, sortBy, "user-1").ToQueryString();
+
+        Assert.Contains("ORDER BY", sql);
+        Assert.Contains("IsApproved", sql);
+        Assert.Contains("BookFavorites", sql);
+    }
+
+    [Fact]
+    public async Task Search_FiltersByTextAuthorCategoryAndUserFavorite()
+    {
+        await using var context = CreateContext();
+        await SeedUserAndBookAsync(context, "user-1");
+        context.Books.Add(new Book { Id = 2, Title = "Other Book", PublishedYear = 2021, AuthorId = 1, CategoryId = 1 });
+        context.BookFavorites.Add(new BookFavorite { UserId = "user-1", BookId = 1 });
+        await context.SaveChangesAsync();
+        var catalog = new BookCatalogService(context);
+
+        var books = await catalog.Search("test", 1, 1, true, "title", "user-1").ToListAsync();
+        Assert.Equal(new[] { 1 }, books.Select(b => b.Id));
+        Assert.Empty(await catalog.Search("test", 2, 1, false, "title", "user-1").ToListAsync());
+        Assert.Empty(await catalog.Search(null, null, null, true, "title", "user-2").ToListAsync());
+    }
+
+    [Fact]
     public async Task ReviewService_CreatesAndModeratesReview()
     {
         await using var context = CreateContext();

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using BookNest.Data;
 using BookNest.Models;
 using BookNest.Services;
+using BookNest.ViewModels;
 
 namespace BookNest.Controllers
 {
@@ -19,30 +20,8 @@ namespace BookNest.Controllers
                 return NotFound();
             }
 
-            var author = await _context.Authors
-                .Include(a => a.Books)
-                .ThenInclude(b => b.Reviews)
-                .FirstOrDefaultAsync(a => a.Id == id);
-
-            if (author == null)
-            {
-                return NotFound();
-            }
-
-            // Calculate author statistics
-            var books = author.Books.ToList();
-            var reviews = books.SelectMany(b => b.Reviews).ToList();
-
-            ViewBag.Books = books;
-            ViewBag.AuthorStats = new Dictionary<string, object>
-            {
-                { "TotalBooks", books.Count },
-                { "AverageRating", reviews.Any() ? reviews.Average(r => r.Rating) : 0 },
-                { "TotalReviews", reviews.Count },
-                { "TotalComments", reviews.Count(r => !string.IsNullOrEmpty(r.Comment)) }
-            };
-
-            return View(author);
+            var profile = await _bookCatalogService.GetAuthorProfileAsync(id.Value);
+            return profile == null ? NotFound() : View(profile);
         }
 
         // GET: Books/MyCollections
@@ -84,45 +63,9 @@ namespace BookNest.Controllers
         public async Task<IActionResult> MyRatings(string sortBy = "recent")
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var reviews = await _context.Reviews
-                .Include(r => r.Book)
-                .ThenInclude(b => b.Author)
-                .Include(r => r.Book)
-                .ThenInclude(b => b.Category)
-                .Where(r => userId != null && r.UserId == userId)
-                .ToListAsync();
-
-            // Build view models
-            var viewModels = new List<MyRatingsViewModel>();
-            var groupedByBook = reviews.GroupBy(r => r.BookId);
-
-            foreach (var bookReviews in groupedByBook)
-            {
-                var myReview = bookReviews.OrderByDescending(r => r.CreatedDate).First();
-                var allReviews = await _context.Reviews
-                    .Where(r => r.BookId == bookReviews.Key)
-                    .ToListAsync();
-
-                var viewModel = new MyRatingsViewModel
-                {
-                    Book = myReview.Book,
-                    MyRating = myReview.Rating,
-                    MyComment = myReview.Comment,
-                    MyRatingDate = myReview.CreatedDate,
-                    AverageRating = allReviews.Any() ? allReviews.Average(r => r.Rating) : 0,
-                    TotalReviews = allReviews.Count
-                };
-                viewModels.Add(viewModel);
-            }
-
-            // Sort results
-            viewModels = sortBy switch
-            {
-                "oldest" => viewModels.OrderBy(v => v.MyRatingDate).ToList(),
-                "highest" => viewModels.OrderByDescending(v => v.MyRating).ToList(),
-                "lowest" => viewModels.OrderBy(v => v.MyRating).ToList(),
-                _ => viewModels.OrderByDescending(v => v.MyRatingDate).ToList()
-            };
+            if (userId == null)
+                return Challenge();
+            var viewModels = await _reviewService.GetUserRatingsAsync(userId, sortBy);
 
             ViewData["SortBy"] = sortBy;
             ViewData["RatingCount"] = viewModels.Count;

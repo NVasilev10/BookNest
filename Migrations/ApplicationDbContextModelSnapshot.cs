@@ -192,21 +192,6 @@ namespace BookNest.Migrations
                     b.ToTable("Books");
                 });
 
-            modelBuilder.Entity("BookNest.Models.BookFavorite", b =>
-                {
-                    b.Property<string>("UserId")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<int>("BookId")
-                        .HasColumnType("int");
-
-                    b.HasKey("UserId", "BookId");
-
-                    b.HasIndex("BookId");
-
-                    b.ToTable("BookFavorites");
-                });
-
             modelBuilder.Entity("BookNest.Models.BookCollection", b =>
                 {
                     b.Property<int>("Id")
@@ -235,6 +220,48 @@ namespace BookNest.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("BookCollections");
+                });
+
+            modelBuilder.Entity("BookNest.Models.BookFavorite", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("BookId")
+                        .HasColumnType("int");
+
+                    b.HasKey("UserId", "BookId");
+
+                    b.HasIndex("BookId");
+
+                    b.ToTable("BookFavorites");
+                });
+
+            modelBuilder.Entity("BookNest.Models.BookReadingProgress", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("BookId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FinishDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("PagesRead")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("UserId", "BookId");
+
+                    b.HasIndex("BookId");
+
+                    b.ToTable("BookReadingProgress");
                 });
 
             modelBuilder.Entity("BookNest.Models.Category", b =>
@@ -469,6 +496,16 @@ namespace BookNest.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("BookNest.Models.BookCollection", b =>
+                {
+                    b.HasOne("BookNest.Models.ApplicationUser", "User")
+                        .WithMany("BookCollections")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BookNest.Models.BookFavorite", b =>
                 {
                     b.HasOne("BookNest.Models.Book", "Book")
@@ -488,12 +525,21 @@ namespace BookNest.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("BookNest.Models.BookCollection", b =>
+            modelBuilder.Entity("BookNest.Models.BookReadingProgress", b =>
                 {
+                    b.HasOne("BookNest.Models.Book", "Book")
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("BookNest.Models.ApplicationUser", "User")
-                        .WithMany("BookCollections")
+                        .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade);
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Book");
 
                     b.Navigation("User");
                 });

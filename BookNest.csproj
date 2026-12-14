@@ -27,4 +27,11 @@
     </PackageReference>
   </ItemGroup>
 
+  <Target Name="SignDevelopmentAssembly"
+          AfterTargets="Build"
+          Condition="'$(Configuration)' == 'Debug' and '$(OS)' == 'Windows_NT'">
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command &quot;$cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -eq 'CN=BookNest Development Signing' } | Select-Object -First 1; if ($cert) { Set-AuthenticodeSignature -FilePath '$(TargetPath)' -Certificate $cert -TimestampServer 'http://timestamp.digicert.com' -ErrorAction Stop | Out-Null }&quot;"
+          IgnoreExitCode="true" />
+  </Target>
+
 </Project>

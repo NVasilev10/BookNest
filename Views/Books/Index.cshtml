@@ -1,9 +1,10 @@
-@model IEnumerable<BookNest.Models.Book>
+@model BookIndexViewModel
 
 @{
 	ViewData["Title"] = "Books";
-	bool favoritesOnly = ViewData["FavoritesOnly"] as bool? ?? false;
-	var favoriteBookIds = (HashSet<int>)ViewData["FavoriteBookIds"]!;
+	var favoritesOnly = Model.FavoritesOnly;
+	var favoriteBookIds = Model.FavoriteBookIds;
+	var readingProgress = Model.ReadingProgress;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -12,15 +13,15 @@
 		<p class="text-muted mb-0">
 			Browse and manage your book collection.
 		</p>
-		@if (ViewData["SearchString"] != null || ViewData["FavoritesOnly"] as bool? == true)
+		@if (Model.SearchString != null || Model.FavoritesOnly)
 		{
 			<small class="text-success">
-				✓ Found <strong>@ViewData["ResultCount"]</strong> book(s)
+				✓ Found <strong>@Model.ResultCount</strong> book(s)
 			</small>
 		}
 		<br />
 		<small class="text-warning">
-			⭐ <strong>@ViewData["FavoritesCount"]</strong> favorite(s)
+			⭐ <strong>@Model.FavoriteBookIds.Count</strong> favorite(s)
 		</small>
 	</div>
 
@@ -35,7 +36,7 @@
 			📚 My Collections
 		</a>
 		<a asp-action="Favorites" class="btn btn-warning me-2">
-			⭐ My Favorites (@ViewData["FavoritesCount"])
+			⭐ My Favorites (@Model.FavoriteBookIds.Count)
 		</a>
 		<div class="btn-group me-2" role="group">
 			<button id="exportBtn" type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
@@ -44,19 +45,21 @@
 			<ul class="dropdown-menu" aria-labelledby="exportBtn">
 				<li>
 					<a class="dropdown-item" asp-action="ExportAsCsv" 
-					   asp-route-searchString="@ViewData["SearchString"]"
-					   asp-route-authorId="@ViewData["AuthorId"]"
-					   asp-route-categoryId="@ViewData["CategoryId"]"
-					   asp-route-favoritesOnly="@ViewData["FavoritesOnly"]">
+					   asp-route-searchString="@Model.SearchString"
+					   asp-route-authorId="@Model.AuthorId"
+					   asp-route-categoryId="@Model.CategoryId"
+					   asp-route-sortBy="@Model.SortBy"
+					   asp-route-favoritesOnly="@Model.FavoritesOnly">
 						📄 Export as CSV
 					</a>
 				</li>
 				<li>
 					<a class="dropdown-item" asp-action="ExportAsJson"
-					   asp-route-searchString="@ViewData["SearchString"]"
-					   asp-route-authorId="@ViewData["AuthorId"]"
-					   asp-route-categoryId="@ViewData["CategoryId"]"
-					   asp-route-favoritesOnly="@ViewData["FavoritesOnly"]">
+					   asp-route-searchString="@Model.SearchString"
+					   asp-route-authorId="@Model.AuthorId"
+					   asp-route-categoryId="@Model.CategoryId"
+					   asp-route-sortBy="@Model.SortBy"
+					   asp-route-favoritesOnly="@Model.FavoritesOnly">
 						📋 Export as JSON
 					</a>
 				</li>
@@ -80,7 +83,7 @@
 				<span class="input-group-text">🔍</span>
 				<input type="text"
 					   name="searchString"
-					   value="@ViewData["SearchString"]"
+					   value="@Model.SearchString"
 					   class="form-control"
 					   placeholder="Search by title, description, author..." 
 					   title="Search across titles, descriptions, and author names" />
@@ -92,7 +95,7 @@
 		<div class="col-md-3">
 			<select name="authorId"
 					class="form-select"
-					asp-items="ViewBag.Authors">
+					asp-items="Model.Authors">
 				<option value="">✍️ All Authors</option>
 			</select>
 		</div>
@@ -101,7 +104,7 @@
 		<div class="col-md-3">
 			<select name="categoryId"
 					class="form-select"
-					asp-items="ViewBag.Categories">
+					asp-items="Model.Categories">
 				<option value="">🏷️ All Categories</option>
 			</select>
 		</div>
@@ -109,7 +112,7 @@
 		<!-- Sort By -->
 		<div class="col-md-2">
 			@{
-				var currentSort = ViewData["SortBy"]?.ToString() ?? "title";
+				var currentSort = Model.SortBy;
 			}
 			<select name="sortBy" class="form-select">
 				<option value="title" selected="@(currentSort == "title" ? "selected" : null)">Sort: Title</option>
@@ -156,7 +159,7 @@
 	</div>
 </form>
 
-@if (!Model.Any())
+@if (!Model.Books.Any())
 {
 	<div class="alert alert-info text-center p-4">
 		<h4>📚 No books found!</h4>
@@ -177,7 +180,7 @@
 else
 {
 	<div class="row">
-		@foreach (var item in Model)
+		@foreach (var item in Model.Books)
 		{
 			<div class="col-md-6 col-lg-4 mb-4">
 				<div class="card shadow-sm h-100 border-0">
@@ -206,28 +209,10 @@ else
 								<span class="badge bg-warning text-dark">⭐ Favorite</span>
 							}
 
-							<!-- 📊 Reading Status Badge -->
-							@{
-								string statusClass = "badge bg-secondary";
-								string statusText = "Unknown";
-
-								if (item.Status == BookNest.Models.ReadingStatus.WantToRead)
-								{
-									statusClass = "badge-want-to-read";
-									statusText = "📗 Want to Read";
-								}
-								else if (item.Status == BookNest.Models.ReadingStatus.Reading)
-								{
-									statusClass = "badge-reading";
-									statusText = "📖 Reading";
-								}
-								else if (item.Status == BookNest.Models.ReadingStatus.Finished)
-								{
-									statusClass = "badge-finished";
-									statusText = "✅ Finished";
-								}
+							@if (readingProgress.TryGetValue(item.Id, out var progress))
+							{
+								<span class="badge bg-info">@progress.Status</span>
 							}
-							<span class="@statusClass">@statusText</span>
 						</div>
 
 						<!-- Title -->
@@ -243,46 +228,9 @@ else
 							🏷️ @(item.Category?.Name ?? "Unknown")
 						</p>
 
-						<!-- 📊 Progress Tracker (if has pages) -->
-						@if (item.TotalPages.HasValue && item.TotalPages > 0)
+						@if (progress != null)
 						{
-							<div class="progress-tracker mb-3">
-								<div class="progress-tracker-title">📖 Reading Progress</div>
-								<div class="progress">
-									<div class="progress-bar" role="progressbar" 
-										 style="width: @(item.ProgressPercentage)%;" 
-										 aria-valuenow="@item.ProgressPercentage" 
-										 aria-valuemin="0" 
-										 aria-valuemax="100">
-										@item.ProgressPercentage%
-									</div>
-								</div>
-								<div class="progress-tracker-stats">
-									<span>📄 @item.PagesRead / @item.TotalPages pages</span>
-									<span class="fw-bold">@item.ProgressPercentage%</span>
-								</div>
-							</div>
-						}
-
-						<!-- 📅 Reading Dates -->
-						@if (item.StartDate.HasValue || item.FinishDate.HasValue)
-						{
-							<div class="reading-dates mb-3">
-								@if (item.StartDate.HasValue)
-								{
-									<div class="date-badge start-date">
-										<div class="date-badge-label">📅 Started</div>
-										<div class="date-badge-value">@item.StartDate.Value.ToString("MMM d, yyyy")</div>
-									</div>
-								}
-								@if (item.FinishDate.HasValue)
-								{
-									<div class="date-badge finish-date">
-										<div class="date-badge-label">✅ Finished</div>
-										<div class="date-badge-value">@item.FinishDate.Value.ToString("MMM d, yyyy")</div>
-									</div>
-								}
-							</div>
+							<div class="mb-3">📖 @progress.PagesRead @(item.TotalPages.HasValue ? $"/ {item.TotalPages}" : "") pages read</div>
 						}
 
 						<!-- Description (truncated) -->
@@ -318,4 +266,19 @@ else
 			</div>
 		}
 	</div>
+}
+
+@if (Model.TotalPages > 1)
+{
+	<nav aria-label="Book pages" class="d-flex justify-content-center align-items-center gap-3 mb-4">
+		@if (Model.PageNumber > 1)
+		{
+			<a class="btn btn-outline-primary" asp-action="Index" asp-route-pageNumber="@(Model.PageNumber - 1)" asp-route-pageSize="@Model.PageSize" asp-route-searchString="@Model.SearchString" asp-route-authorId="@Model.AuthorId" asp-route-categoryId="@Model.CategoryId" asp-route-favoritesOnly="@Model.FavoritesOnly" asp-route-sortBy="@Model.SortBy">Previous</a>
+		}
+		<span>Page @Model.PageNumber of @Model.TotalPages</span>
+		@if (Model.PageNumber < Model.TotalPages)
+		{
+			<a class="btn btn-outline-primary" asp-action="Index" asp-route-pageNumber="@(Model.PageNumber + 1)" asp-route-pageSize="@Model.PageSize" asp-route-searchString="@Model.SearchString" asp-route-authorId="@Model.AuthorId" asp-route-categoryId="@Model.CategoryId" asp-route-favoritesOnly="@Model.FavoritesOnly" asp-route-sortBy="@Model.SortBy">Next</a>
+		}
+	</nav>
 }

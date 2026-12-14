@@ -1,32 +1,26 @@
-using BookNest.Data;
 using BookNest.Models;
+using BookNest.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace BookNest.Controllers
 {
     public class CategoriesController : Controller
     {
-        private readonly ApplicationDbContext _context;
+        private readonly ICatalogManagementService _catalog;
 
-        public CategoriesController(ApplicationDbContext context)
+        public CategoriesController(ICatalogManagementService catalog)
         {
-            _context = context;
+            _catalog = catalog;
         }
 
         // GET: Categories
         public async Task<IActionResult> Index(string? searchString)
         {
-            var categories = _context.Categories.Include(c => c.Books).AsQueryable();
-
             if (!string.IsNullOrWhiteSpace(searchString))
-            {
-                categories = categories.Where(c => c.Name.Contains(searchString));
                 ViewData["SearchString"] = searchString;
-            }
 
-            return View(await categories.ToListAsync());
+            return View(await _catalog.SearchCategoriesAsync(searchString));
         }
 
         // GET: Categories/Details/5
@@ -37,9 +31,7 @@ namespace BookNest.Controllers
                 return NotFound();
             }
 
-            var category = await _context.Categories
-                .Include(c => c.Books)
-                .FirstOrDefaultAsync(c => c.Id == id);
+            var category = await _catalog.GetCategoryAsync(id.Value, includeBooks: true);
 
             if (category == null)
             {
@@ -65,8 +57,7 @@ namespace BookNest.Controllers
         {
             if (ModelState.IsValid)
             {
-                _context.Categories.Add(category);
-                await _context.SaveChangesAsync();
+                await _catalog.CreateCategoryAsync(category);
 
                 return RedirectToAction(nameof(Index));
             }
@@ -83,7 +74,7 @@ namespace BookNest.Controllers
                 return NotFound();
             }
 
-            var category = await _context.Categories.FindAsync(id);
+            var category = await _catalog.GetCategoryAsync(id.Value);
 
             if (category == null)
             {
@@ -108,20 +99,8 @@ namespace BookNest.Controllers
 
             if (ModelState.IsValid)
             {
-                try
-                {
-                    _context.Update(category);
-                    await _context.SaveChangesAsync();
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!CategoryExists(category.Id))
-                    {
-                        return NotFound();
-                    }
-
-                    throw;
-                }
+                if (!await _catalog.UpdateCategoryAsync(category))
+                    return NotFound();
 
                 return RedirectToAction(nameof(Index));
             }
@@ -138,8 +117,7 @@ namespace BookNest.Controllers
                 return NotFound();
             }
 
-            var category = await _context.Categories
-                .FirstOrDefaultAsync(c => c.Id == id);
+            var category = await _catalog.GetCategoryAsync(id.Value);
 
             if (category == null)
             {
@@ -155,20 +133,8 @@ namespace BookNest.Controllers
         [Authorize(Roles = "Administrator")]
         public async Task<IActionResult> DeleteConfirmed(int? id)
         {
-            var category = await _context.Categories.FindAsync(id);
-
-            if (category != null)
-            {
-                _context.Categories.Remove(category);
-                await _context.SaveChangesAsync();
-            }
-
+            await _catalog.DeleteCategoryAsync(id);
             return RedirectToAction(nameof(Index));
-        }
-
-        private bool CategoryExists(int id)
-        {
-            return _context.Categories.Any(c => c.Id == id);
         }
     }
 }
