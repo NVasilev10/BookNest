@@ -120,28 +120,17 @@ BookNest/
 
 ### Create the first administrator
 
-There is **no default administrator account or password**. Start the application once so that the database and roles are created, then register an account through `/Account/Register`. To give that account the `Administrator` role initially, connect to the configured SQL Server instance in Visual Studio's **SQL Server Object Explorer**, open a **New Query** for `BookNestDb`, and run the following SQL. Replace `your_username` with the registered username.
+There is **no default administrator account or password**. To bootstrap one, provide `BootstrapAdmin__Email` and `BootstrapAdmin__Password` through environment variables or a secret store before starting the application. On startup, BookNest creates the account if that email is not registered, then grants it the `Administrator` role. If the account already exists, its password is not changed. The configuration is optional; when either value is set, both are required. Do not commit the password or place it in tracked configuration files.
 
-```sql
-USE [BookNestDb];
-GO
-DECLARE @UserName nvarchar(256) = N'your_username';
-DECLARE @UserId nvarchar(450);
-DECLARE @RoleId nvarchar(450);
+For example, in PowerShell set the values for the current session before running `dotnet run`:
 
-SELECT @UserId = Id FROM dbo.AspNetUsers WHERE NormalizedUserName = UPPER(@UserName);
-SELECT @RoleId = Id FROM dbo.AspNetRoles WHERE NormalizedName = N'ADMINISTRATOR';
-
-IF @UserId IS NULL
-    THROW 50001, 'User not found.', 1;
-IF @RoleId IS NULL
-    THROW 50002, 'Administrator role not found. Start the application first.', 1;
-
-IF NOT EXISTS (SELECT 1 FROM dbo.AspNetUserRoles WHERE UserId = @UserId AND RoleId = @RoleId)
-    INSERT INTO dbo.AspNetUserRoles (UserId, RoleId) VALUES (@UserId, @RoleId);
+```powershell
+$env:BootstrapAdmin__Email = "admin@example.com"
+$securePassword = Read-Host "Bootstrap administrator password" -AsSecureString
+$env:BootstrapAdmin__Password = [System.Net.NetworkCredential]::new("", $securePassword).Password
 ```
 
-Sign out and sign back in to refresh the role in the authentication cookie. The account keeps its existing `User` role. After that, administrators can manage users and roles in the browser without SQL. If the query reports `Invalid object name`, make sure it runs against the correct database and that migrations completed.
+Use a secret manager or deployment environment variable for production, and sign out and back in after a role is granted so the authentication cookie refreshes. Administrators can manage users and roles in the browser after bootstrap.
 
 ## MVC Routes
 
@@ -205,7 +194,7 @@ dotnet test
 
 ## Seeding
 
-On startup, the application applies migrations and creates the `User` and `Administrator` roles if needed. If their tables are empty, it also adds five sample authors and six categories. Three sample books are added only when the books, authors and categories tables were all empty at startup. Existing shared reading progress is retained in the database but is not assigned to a user. There is no default administrator account; follow the bootstrap instructions above.
+On startup, the application applies migrations and creates the `User` and `Administrator` roles if needed. If the author or category tables are empty, it adds five sample authors or six categories respectively. Three sample books are added whenever the books table is empty, using the sample author and category when available and valid existing catalog entries otherwise. Existing shared reading progress is retained in the database but is not assigned to a user. There is no default administrator account; follow the bootstrap instructions above.
 
 ## Performance Considerations
 

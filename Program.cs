@@ -90,7 +90,32 @@ try
             }
         }
 
-        var seedSampleBooks = !dbContext.Authors.Any() && !dbContext.Categories.Any() && !dbContext.Books.Any();
+        var bootstrapEmail = builder.Configuration["BootstrapAdmin:Email"];
+        var bootstrapPassword = builder.Configuration["BootstrapAdmin:Password"];
+        if (string.IsNullOrWhiteSpace(bootstrapEmail) != string.IsNullOrWhiteSpace(bootstrapPassword))
+            throw new InvalidOperationException("Both BootstrapAdmin:Email and BootstrapAdmin:Password must be configured together.");
+
+        if (!string.IsNullOrWhiteSpace(bootstrapEmail) && !string.IsNullOrWhiteSpace(bootstrapPassword))
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var adminUser = await userManager.FindByEmailAsync(bootstrapEmail);
+            if (adminUser == null)
+            {
+                adminUser = new ApplicationUser { UserName = bootstrapEmail, Email = bootstrapEmail };
+                var createResult = await userManager.CreateAsync(adminUser, bootstrapPassword);
+                if (!createResult.Succeeded)
+                    throw new InvalidOperationException($"Failed to create the configured administrator: {string.Join(", ", createResult.Errors.Select(e => e.Description))}");
+            }
+
+            if (!await userManager.IsInRoleAsync(adminUser, "Administrator"))
+            {
+                var roleResult = await userManager.AddToRoleAsync(adminUser, "Administrator");
+                if (!roleResult.Succeeded)
+                    throw new InvalidOperationException($"Failed to grant the Administrator role: {string.Join(", ", roleResult.Errors.Select(e => e.Description))}");
+            }
+        }
+
+        var seedSampleBooks = !dbContext.Books.Any();
         await using var catalogTransaction = await dbContext.Database.BeginTransactionAsync();
 
         // Seed Authors
@@ -170,12 +195,15 @@ try
 
         if (seedSampleBooks)
         {
-            var authors = await dbContext.Authors.ToDictionaryAsync(a => a.Name);
-            var categories = await dbContext.Categories.ToDictionaryAsync(c => c.Name);
+            var authors = await dbContext.Authors.OrderBy(author => author.Id).ToListAsync();
+            var categories = await dbContext.Categories.OrderBy(category => category.Id).ToListAsync();
+            int FindAuthorId(string name) => authors.FirstOrDefault(author => author.Name == name)?.Id ?? authors[0].Id;
+            int FindCategoryId(string name) => categories.FirstOrDefault(category => category.Name == name)?.Id ?? categories[0].Id;
+
             dbContext.Books.AddRange(
-                new Book { Title = "To Kill a Mockingbird", PublishedYear = 1960, AuthorId = authors["Harper Lee"].Id, CategoryId = categories["Fiction"].Id },
-                new Book { Title = "1984", PublishedYear = 1949, AuthorId = authors["George Orwell"].Id, CategoryId = categories["Science Fiction"].Id },
-                new Book { Title = "Pride and Prejudice", PublishedYear = 1813, AuthorId = authors["Jane Austen"].Id, CategoryId = categories["Romance"].Id });
+                new Book { Title = "To Kill a Mockingbird", PublishedYear = 1960, AuthorId = FindAuthorId("Harper Lee"), CategoryId = FindCategoryId("Fiction") },
+                new Book { Title = "1984", PublishedYear = 1949, AuthorId = FindAuthorId("George Orwell"), CategoryId = FindCategoryId("Science Fiction") },
+                new Book { Title = "Pride and Prejudice", PublishedYear = 1813, AuthorId = FindAuthorId("Jane Austen"), CategoryId = FindCategoryId("Romance") });
             await dbContext.SaveChangesAsync();
         }
         await catalogTransaction.CommitAsync();

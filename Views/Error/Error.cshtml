@@ -1,0 +1,23 @@
+@{
+	var statusCode = ViewData["StatusCode"];
+	ViewData["Title"] = $"{statusCode} - Error";
+}
+
+<div class="container mt-5">
+	<div class="row justify-content-center">
+		<div class="col-md-8 text-center">
+			<div class="error-page">
+				<h1 class="display-1 text-warning">@statusCode</h1>
+				<h2 class="text-warning">Something went wrong</h2>
+				<p class="lead mt-3">The requested page could not be completed. Please try again or return to the home page.</p>
+				<a asp-controller="Home" asp-action="Index" class="btn btn-primary btn-lg mt-4">Go to Home</a>
+			</div>
+		</div>
+	</div>
+</div>
+
+<style>
+	.error-page {
+		padding: 50px 0;
+	}
+</style>

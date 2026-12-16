@@ -7,6 +7,7 @@ namespace BookNest.Controllers
         [Route("/error/{statusCode}")]
         public IActionResult HandleErrorCode(int statusCode)
         {
+            ViewData["StatusCode"] = statusCode;
             return statusCode switch
             {
                 404 => View("NotFound"),
