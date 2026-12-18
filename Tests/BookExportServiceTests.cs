@@ -48,4 +48,20 @@ public class BookExportServiceTests
             CultureInfo.CurrentCulture = previousCulture;
         }
     }
+
+    [Fact]
+    public async Task CsvExport_NeutralizesFormulaPrefixes()
+    {
+        await using var context = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        context.Authors.Add(new Author { Id = 1, Name = "@SUM(A1)" });
+        context.Categories.Add(new Category { Id = 1, Name = "-2+3" });
+        context.Books.Add(new Book { Id = 1, Title = "=HYPERLINK(\"http://evil\")", PublishedYear = 2020, AuthorId = 1, CategoryId = 1 });
+        await context.SaveChangesAsync();
+        var service = new BookExportService(context, new BookCatalogService(context));
+
+        var csv = await service.ExportCsvAsync(null, null, null, false, "title", null);
+
+        Assert.Contains("\"'=HYPERLINK(\"\"http://evil\"\")\",\"'@SUM(A1)\",\"'-2+3\"", csv);
+    }
 }

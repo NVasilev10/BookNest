@@ -81,7 +81,7 @@ namespace BookNest.Controllers
             if (ModelState.IsValid)
             {
                 var result = await _signInManager.PasswordSignInAsync(
-                    model.UserName, model.Password, model.RememberMe, lockoutOnFailure: false);
+                    model.UserName, model.Password, model.RememberMe, lockoutOnFailure: true);
 
                 if (result.Succeeded)
                 {
@@ -92,11 +92,11 @@ namespace BookNest.Controllers
 
                 if (result.IsLockedOut)
                 {
-                    ModelState.AddModelError(string.Empty, "Account is locked.");
+                    ModelState.AddModelError(string.Empty, "Акаунтът е временно заключен след няколко неуспешни опита. Опитайте отново след 5 минути.");
                 }
                 else
                 {
-                    ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+                    ModelState.AddModelError(string.Empty, "Невалидно потребителско име или парола.");
                 }
             }
 

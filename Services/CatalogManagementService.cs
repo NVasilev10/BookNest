@@ -52,16 +52,21 @@ public sealed class CatalogManagementService : ICatalogManagementService
         }
     }
 
-    public async Task DeleteAuthorAsync(int? id)
+    // Deleting an author would cascade to all of their books (and their reviews, favorites
+    // and reading progress), so deletion is refused while the author still has books.
+    public async Task<CatalogDeleteResult> DeleteAuthorAsync(int? id)
     {
         if (!id.HasValue)
-            return;
+            return CatalogDeleteResult.NotFound;
         var author = await _context.Authors.FindAsync(id.Value);
-        if (author != null)
-        {
-            _context.Authors.Remove(author);
-            await _context.SaveChangesAsync();
-        }
+        if (author == null)
+            return CatalogDeleteResult.NotFound;
+        if (await _context.Books.AnyAsync(b => b.AuthorId == author.Id))
+            return CatalogDeleteResult.HasBooks;
+
+        _context.Authors.Remove(author);
+        await _context.SaveChangesAsync();
+        return CatalogDeleteResult.Deleted;
     }
 
     public Task<List<Category>> SearchCategoriesAsync(string? search)
@@ -106,15 +111,19 @@ public sealed class CatalogManagementService : ICatalogManagementService
         }
     }
 
-    public async Task DeleteCategoryAsync(int? id)
+    // Same rule as for authors: a category with books cannot be deleted.
+    public async Task<CatalogDeleteResult> DeleteCategoryAsync(int? id)
     {
         if (!id.HasValue)
-            return;
+            return CatalogDeleteResult.NotFound;
         var category = await _context.Categories.FindAsync(id.Value);
-        if (category != null)
-        {
-            _context.Categories.Remove(category);
-            await _context.SaveChangesAsync();
-        }
+        if (category == null)
+            return CatalogDeleteResult.NotFound;
+        if (await _context.Books.AnyAsync(b => b.CategoryId == category.Id))
+            return CatalogDeleteResult.HasBooks;
+
+        _context.Categories.Remove(category);
+        await _context.SaveChangesAsync();
+        return CatalogDeleteResult.Deleted;
     }
 }

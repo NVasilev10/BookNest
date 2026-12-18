@@ -124,13 +124,14 @@ namespace BookNest.Controllers
                 return NotFound();
             }
 
-            var category = await _catalog.GetCategoryAsync(id.Value);
+            var category = await _catalog.GetCategoryAsync(id.Value, includeBooks: true);
 
             if (category == null)
             {
                 return NotFound();
             }
 
+            ViewBag.Error = TempData["Error"];
             return View(category);
         }
 
@@ -140,7 +141,13 @@ namespace BookNest.Controllers
         [Authorize(Roles = "Administrator")]
         public async Task<IActionResult> DeleteConfirmed(int? id)
         {
-            await _catalog.DeleteCategoryAsync(id);
+            var result = await _catalog.DeleteCategoryAsync(id);
+            if (result == CatalogDeleteResult.HasBooks)
+            {
+                TempData["Error"] = "Категорията не може да бъде изтрита, докато съдържа книги. Първо преместете книгите в друга категория.";
+                return RedirectToAction(nameof(Delete), new { id });
+            }
+
             return RedirectToAction(nameof(Index));
         }
     }

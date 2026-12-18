@@ -62,10 +62,30 @@ public class CatalogManagementServiceTests
         var author = new Author { Name = "First" };
         await service.CreateAuthorAsync(author);
         await service.CreateAuthorAsync(new Author { Name = "Second" });
-        await service.DeleteAuthorAsync(author.Id);
-        await service.DeleteAuthorAsync(999);
+        Assert.Equal(CatalogDeleteResult.Deleted, await service.DeleteAuthorAsync(author.Id));
+        Assert.Equal(CatalogDeleteResult.NotFound, await service.DeleteAuthorAsync(999));
+        Assert.Equal(CatalogDeleteResult.NotFound, await service.DeleteAuthorAsync(null));
         Assert.Null(await service.GetAuthorAsync(author.Id));
         Assert.Equal("Second", Assert.Single(await service.SearchAuthorsAsync(null)).Name);
+    }
+
+    [Fact]
+    public async Task AuthorsAndCategories_WithBooks_AreNotDeleted()
+    {
+        await using var context = CreateContext();
+        var service = new CatalogManagementService(context);
+        var author = new Author { Name = "Has Books" };
+        var category = new Category { Name = "Fiction" };
+        await service.CreateAuthorAsync(author);
+        await service.CreateCategoryAsync(category);
+        context.Books.Add(new Book { Title = "Kept Book", AuthorId = author.Id, CategoryId = category.Id, PublishedYear = 2020 });
+        await context.SaveChangesAsync();
+
+        Assert.Equal(CatalogDeleteResult.HasBooks, await service.DeleteAuthorAsync(author.Id));
+        Assert.Equal(CatalogDeleteResult.HasBooks, await service.DeleteCategoryAsync(category.Id));
+        Assert.NotNull(await service.GetAuthorAsync(author.Id));
+        Assert.NotNull(await service.GetCategoryAsync(category.Id));
+        Assert.Single(context.Books);
     }
 
     private static ApplicationDbContext CreateContext() => new(new DbContextOptionsBuilder<ApplicationDbContext>()

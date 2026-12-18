@@ -53,7 +53,15 @@ public sealed class BookExportService : IBookExportService
         }).ToList();
     }
 
-    private static string EscapeCsv(string value) => $"\"{value.Replace("\"", "\"\"")}\"";
+    // Values starting with these characters are interpreted as formulas by spreadsheet apps (CSV injection).
+    private static readonly char[] FormulaPrefixes = { '=', '+', '-', '@', '\t', '\r' };
+
+    private static string EscapeCsv(string value)
+    {
+        if (value.Length > 0 && FormulaPrefixes.Contains(value[0]))
+            value = "'" + value;
+        return $"\"{value.Replace("\"", "\"\"")}\"";
+    }
 
     private sealed class ExportBook
     {

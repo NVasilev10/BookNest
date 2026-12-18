@@ -172,6 +172,10 @@ Use a secret manager or deployment environment variable for production, and sign
 - **Authentication and authorization:** ASP.NET Core Identity and role-based access control.
 - **Password policy:** The configured minimum is six characters; digits, mixed case and special characters are not required. Strengthen this policy before production use.
 - **Sessions:** Persistent cookies are issued only when Remember me is selected. Temporary sessions are tied to the running application instance.
+- **Account lockout:** After 5 failed login attempts the account is locked for 5 minutes.
+- **Single sign-in UI:** Only the application's own `/Account` pages are used; the default Identity UI pages are not included.
+- **CSV export:** Cell values starting with `=`, `+`, `-` or `@` are prefixed with `'` so spreadsheet applications do not evaluate them as formulas.
+- **Safe catalog deletion:** Authors and categories that still have books cannot be deleted, which prevents their books, reviews and reading progress from being removed by cascade.
 
 ## Error Handling
 
