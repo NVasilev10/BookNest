@@ -1,0 +1,46 @@
+@model EditProfileViewModel
+
+@{
+	ViewData["Title"] = "Редактирай профила";
+}
+
+<div class="row justify-content-center">
+	<div class="col-md-7 col-lg-6">
+		<div class="card shadow-sm">
+			<div class="card-header bg-white"><h1 class="h4 mb-0">✏️ @ViewData["Title"]</h1></div>
+			<div class="card-body">
+				<form asp-action="Edit" method="post">
+					<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+					<div class="mb-3">
+						<label class="form-label">Потребителско име</label>
+						<input class="form-control" value="@User.Identity?.Name" disabled />
+						<div class="form-text">Потребителското име се използва за вход и не може да се променя.</div>
+					</div>
+					<div class="mb-3">
+						<label asp-for="Email" class="form-label"></label>
+						<input asp-for="Email" class="form-control" />
+						<span asp-validation-for="Email" class="text-danger"></span>
+					</div>
+					<div class="mb-3">
+						<label asp-for="FirstName" class="form-label"></label>
+						<input asp-for="FirstName" class="form-control" />
+						<span asp-validation-for="FirstName" class="text-danger"></span>
+					</div>
+					<div class="mb-3">
+						<label asp-for="LastName" class="form-label"></label>
+						<input asp-for="LastName" class="form-control" />
+						<span asp-validation-for="LastName" class="text-danger"></span>
+					</div>
+
+					<button type="submit" class="btn btn-primary">Запази</button>
+					<a asp-action="Index" class="btn btn-secondary">Назад</a>
+				</form>
+			</div>
+		</div>
+	</div>
+</div>
+
+@section Scripts {
+	<partial name="_ValidationScriptsPartial" />
+}

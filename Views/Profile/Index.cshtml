@@ -1,0 +1,152 @@
+@model ProfileViewModel
+
+@{
+	ViewData["Title"] = "Моят профил";
+}
+
+<partial name="_StatusMessages" />
+
+<div class="card shadow-sm mb-4">
+	<div class="card-body d-flex flex-wrap align-items-center gap-4">
+		<div class="profile-avatar" aria-hidden="true">@Model.Initial</div>
+		<div class="flex-grow-1">
+			<h1 class="h3 mb-1">@Model.DisplayName</h1>
+			<div class="text-muted">
+				@@@Model.UserName
+				@if (!string.IsNullOrEmpty(Model.Email))
+				{
+					<span> · @Model.Email</span>
+				}
+			</div>
+			<div class="mt-2">
+				@foreach (var role in Model.Roles)
+				{
+					<span class="badge @(role == AppRoles.Administrator ? "bg-danger" : "bg-secondary") me-1">@role</span>
+				}
+				<span class="text-muted small ms-1">Член от @Model.MemberSince.ToLocalTime().ToString("dd.MM.yyyy")</span>
+			</div>
+		</div>
+		<div class="d-flex flex-column gap-2">
+			<a asp-action="Edit" class="btn btn-outline-primary btn-sm">✏️ Редактирай профила</a>
+			<a asp-action="ChangePassword" class="btn btn-outline-secondary btn-sm">🔑 Смени паролата</a>
+		</div>
+	</div>
+</div>
+
+<div class="row g-3 mb-4">
+	@{
+		var stats = new (string Icon, string Label, string Value, string? Controller, string? Action)[]
+		{
+			("❤️", "Любими", Model.FavoritesCount.ToString(), "Books", "Favorites"),
+			("⭐", "Оценени книги", Model.ReviewsCount.ToString(), "Books", "MyRatings"),
+			("📊", "Средна дадена оценка", Model.ReviewsCount == 0 ? "—" : Model.AverageGivenRating.ToString("0.0"), null, null),
+			("🗂️", "Колекции", Model.CollectionsCount.ToString(), "Books", "MyCollections"),
+		};
+	}
+	@foreach (var stat in stats)
+	{
+		<div class="col-6 col-md-3">
+			<div class="card h-100 text-center shadow-sm">
+				<div class="card-body">
+					<div class="fs-3">@stat.Icon</div>
+					<div class="fs-4 fw-bold">@stat.Value</div>
+					@if (stat.Action != null)
+					{
+						<a asp-controller="@stat.Controller" asp-action="@stat.Action" class="small stretched-link text-decoration-none">@stat.Label</a>
+					}
+					else
+					{
+						<div class="small text-muted">@stat.Label</div>
+					}
+				</div>
+			</div>
+		</div>
+	}
+</div>
+
+<div class="row g-4">
+	<div class="col-lg-6">
+		<div class="card shadow-sm h-100">
+			<div class="card-header bg-white"><h2 class="h5 mb-0">📖 Четене</h2></div>
+			<div class="card-body">
+				<div class="d-flex justify-content-between text-center mb-3">
+					<div><div class="fs-5 fw-bold">@Model.WantToReadCount</div><div class="small text-muted">Искам да чета</div></div>
+					<div><div class="fs-5 fw-bold">@Model.ReadingCount</div><div class="small text-muted">Чета</div></div>
+					<div><div class="fs-5 fw-bold">@Model.FinishedCount</div><div class="small text-muted">Прочетени</div></div>
+					<div><div class="fs-5 fw-bold">@Model.TotalPagesRead</div><div class="small text-muted">Прочетени страници</div></div>
+				</div>
+
+				<h3 class="h6">Чета в момента</h3>
+				@if (!Model.CurrentlyReading.Any())
+				{
+					<p class="text-muted small mb-0">Нямаш книги със статус „Чета“. Можеш да го зададеш от страницата на всяка книга.</p>
+				}
+				else
+				{
+					<ul class="list-unstyled mb-0">
+						@foreach (var item in Model.CurrentlyReading)
+						{
+							<li class="mb-3">
+								<div class="d-flex justify-content-between">
+									<a asp-controller="Books" asp-action="Details" asp-route-id="@item.BookId">@item.Title</a>
+									<span class="small text-muted">
+										@item.PagesRead@(item.TotalPages.HasValue ? $" / {item.TotalPages}" : "") стр.
+									</span>
+								</div>
+								@if (item.TotalPages.HasValue)
+								{
+									<div class="progress mt-1" style="height: 6px;" role="progressbar" aria-valuenow="@item.ProgressPercentage" aria-valuemin="0" aria-valuemax="100" aria-label="Прогрес за @item.Title">
+										<div class="progress-bar" style="width: @(item.ProgressPercentage)%"></div>
+									</div>
+								}
+							</li>
+						}
+					</ul>
+				}
+			</div>
+		</div>
+	</div>
+
+	<div class="col-lg-6">
+		<div class="card shadow-sm h-100">
+			<div class="card-header bg-white d-flex justify-content-between align-items-center">
+				<h2 class="h5 mb-0">📝 Последни отзиви</h2>
+				@if (Model.ReviewsCount > 0)
+				{
+					<a asp-controller="Books" asp-action="MyRatings" class="small">Всички →</a>
+				}
+			</div>
+			<div class="card-body">
+				@if (!Model.RecentReviews.Any())
+				{
+					<p class="text-muted small mb-0">Още не си оценил нито една книга.</p>
+				}
+				else
+				{
+					<ul class="list-unstyled mb-0">
+						@foreach (var review in Model.RecentReviews)
+						{
+							<li class="mb-3 pb-2 border-bottom">
+								<div class="d-flex justify-content-between">
+									<a asp-controller="Books" asp-action="Details" asp-route-id="@review.BookId">@review.BookTitle</a>
+									<span class="text-warning" aria-label="@review.Rating от 5">@(new string('★', review.Rating))<span class="text-secondary">@(new string('★', 5 - review.Rating))</span></span>
+								</div>
+								@if (!string.IsNullOrEmpty(review.Comment))
+								{
+									<div class="small fst-italic text-muted">„@review.Comment“</div>
+								}
+								<div class="small text-muted">
+									@review.CreatedDate.ToString("dd.MM.yyyy")
+									@if (!review.IsApproved)
+									{
+										<span class="badge bg-secondary ms-1">Скрит от модератор</span>
+									}
+								</div>
+							</li>
+						}
+					</ul>
+				}
+			</div>
+		</div>
+	</div>
+</div>

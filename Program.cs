@@ -66,6 +66,7 @@ builder.Services.AddScoped<ICatalogManagementService, CatalogManagementService>(
 builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
 builder.Services.AddScoped<IReadingProgressService, ReadingProgressService>();
 builder.Services.AddScoped<IUserRoleService, UserRoleService>();
+builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 
