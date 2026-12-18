@@ -22,11 +22,7 @@ namespace BookNest.Areas.Admin.Controllers
 
         public async Task<IActionResult> Index()
         {
-            var model = await _dashboard.GetDashboardAsync();
-
-            ViewBag.Message = TempData["Message"];
-            ViewBag.Error = TempData["Error"];
-            return View(model);
+            return View(await _dashboard.GetDashboardAsync());
         }
 
         [HttpPost]

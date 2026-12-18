@@ -1,4 +1,4 @@
-@model IEnumerable<ApplicationUser>
+@model AdminUserListViewModel
 
 @{
 	ViewData["Title"] = "Manage Users";
@@ -10,14 +10,7 @@
 		<a asp-action="Create" class="btn btn-primary">Създай потребител</a>
 	</div>
 
-	@if (ViewBag.Message != null)
-	{
-		<div class="alert alert-success">@ViewBag.Message</div>
-	}
-	@if (ViewBag.Error != null)
-	{
-		<div class="alert alert-danger">@ViewBag.Error</div>
-	}
+	<partial name="_StatusMessages" />
 
 	<table class="table table-striped">
 		<thead>
@@ -30,7 +23,7 @@
 			</tr>
 		</thead>
 		<tbody>
-			@foreach (var user in Model)
+			@foreach (var user in Model.Users)
 			{
 				<tr>
 					<td>@user.UserName</td>
@@ -49,34 +42,34 @@
 		</tbody>
 	</table>
 
-	@if (ViewBag.TotalPages > 1)
+	@if (Model.TotalPages > 1)
 	{
 		<nav>
 			<ul class="pagination">
-				@if (ViewBag.CurrentPage > 1)
+				@if (Model.CurrentPage > 1)
 				{
 					<li class="page-item">
 						<a asp-action="Index" asp-route-page="1" class="page-link">First</a>
 					</li>
 					<li class="page-item">
-						<a asp-action="Index" asp-route-page="@(ViewBag.CurrentPage - 1)" class="page-link">Previous</a>
+						<a asp-action="Index" asp-route-page="@(Model.CurrentPage - 1)" class="page-link">Previous</a>
 					</li>
 				}
 
-				@for (int i = 1; i <= ViewBag.TotalPages; i++)
+				@for (int i = 1; i <= Model.TotalPages; i++)
 				{
-					<li class="page-item @(i == ViewBag.CurrentPage ? "active" : "")">
+					<li class="page-item @(i == Model.CurrentPage ? "active" : "")">
 						<a asp-action="Index" asp-route-page="@i" class="page-link">@i</a>
 					</li>
 				}
 
-				@if (ViewBag.CurrentPage < ViewBag.TotalPages)
+				@if (Model.CurrentPage < Model.TotalPages)
 				{
 					<li class="page-item">
-						<a asp-action="Index" asp-route-page="@(ViewBag.CurrentPage + 1)" class="page-link">Next</a>
+						<a asp-action="Index" asp-route-page="@(Model.CurrentPage + 1)" class="page-link">Next</a>
 					</li>
 					<li class="page-item">
-						<a asp-action="Index" asp-route-page="@ViewBag.TotalPages" class="page-link">Last</a>
+						<a asp-action="Index" asp-route-page="@Model.TotalPages" class="page-link">Last</a>
 					</li>
 				}
 			</ul>

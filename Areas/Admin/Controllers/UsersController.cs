@@ -35,14 +35,22 @@ namespace BookNest.Areas.Admin.Controllers
                 .OrderBy(user => user.UserName)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
+                .Select(user => new AdminUserListItemViewModel
+                {
+                    Id = user.Id,
+                    UserName = user.UserName,
+                    Email = user.Email,
+                    FirstName = user.FirstName,
+                    LastName = user.LastName
+                })
                 .ToListAsync();
 
-            ViewBag.CurrentPage = page;
-            ViewBag.TotalPages = totalPages;
-            ViewBag.Message = TempData["Message"];
-            ViewBag.Error = TempData["Error"];
-
-            return View(users);
+            return View(new AdminUserListViewModel
+            {
+                Users = users,
+                CurrentPage = page,
+                TotalPages = totalPages
+            });
         }
 
         [HttpGet]
@@ -197,16 +205,20 @@ namespace BookNest.Areas.Admin.Controllers
                 return NotFound();
 
             var userRoles = await _userManager.GetRolesAsync(user);
-            var allRoles = await _roleManager.Roles
+            var existingRoles = await _roleManager.Roles
                 .Where(role => role.Name == AppRoles.User || role.Name == AppRoles.Administrator)
+                .Select(role => role.Name!)
                 .ToListAsync();
 
-            ViewBag.User = user;
-            ViewBag.AllRoles = allRoles;
-            ViewBag.UserRoles = userRoles;
-            ViewBag.Message = TempData["Message"];
-            ViewBag.Error = TempData["Error"];
-            return View();
+            return View(new ManageRolesViewModel
+            {
+                UserId = user.Id,
+                UserName = user.UserName,
+                Roles = AppRoles.All
+                    .Where(existingRoles.Contains)
+                    .Select(role => new RoleAssignmentViewModel { Name = role, IsAssigned = userRoles.Contains(role) })
+                    .ToList()
+            });
         }
 
         [HttpPost]

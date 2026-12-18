@@ -1,4 +1,4 @@
-@model IEnumerable<MyRatingsViewModel>
+@model MyRatingsPageViewModel
 
 @{
 	ViewData["Title"] = "My Ratings";
@@ -9,7 +9,7 @@
 		<h1>👤 My Ratings</h1>
 		<p class="text-muted mb-0">Books you've rated</p>
 		<small class="text-info">
-			📚 <strong>@ViewData["RatingCount"]</strong> book(s) rated
+			📚 <strong>@Model.Ratings.Count</strong> book(s) rated
 		</small>
 	</div>
 	<div>
@@ -23,7 +23,7 @@
 <div class="row mb-4">
 	<div class="col-md-4">
 		@{
-			var currentSortBy = ViewData["SortBy"]?.ToString() ?? "recent";
+			var currentSortBy = Model.SortBy;
 		}
 		<select class="form-select" onchange="location.href='@Url.Action("MyRatings", "Books")?sortBy=' + this.value;">
 			<option value="recent" selected="@(currentSortBy == "recent" ? "selected" : null)">📅 Most Recent</option>
@@ -34,7 +34,7 @@
 	</div>
 </div>
 
-@if (!Model.Any())
+@if (!Model.Ratings.Any())
 {
 	<div class="alert alert-info text-center p-4">
 		<h4>📚 No rated books yet!</h4>
@@ -47,7 +47,7 @@
 else
 {
 	<div class="row">
-		@foreach (var item in Model)
+		@foreach (var item in Model.Ratings)
 		{
 			<div class="col-md-6 col-lg-4 mb-4">
 				<div class="card shadow-sm h-100">

@@ -2,6 +2,12 @@ using BookNest.Models;
 
 namespace BookNest.ViewModels
 {
+    public class MyRatingsPageViewModel
+    {
+        public required IReadOnlyList<MyRatingsViewModel> Ratings { get; init; }
+        public string SortBy { get; init; } = "recent";
+    }
+
     public class MyRatingsViewModel
     {
         public Book Book { get; set; } = null!;

@@ -10,10 +10,7 @@
 		<a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary">Към таблото</a>
 	</div>
 
-	@if (ViewBag.Message != null)
-	{
-		<div class="alert alert-success">@ViewBag.Message</div>
-	}
+	<partial name="_StatusMessages" />
 
 	<div class="table-responsive">
 		<table class="table table-striped align-middle">

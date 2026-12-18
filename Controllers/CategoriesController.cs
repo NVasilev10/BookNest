@@ -131,7 +131,6 @@ namespace BookNest.Controllers
                 return NotFound();
             }
 
-            ViewBag.Error = TempData["Error"];
             return View(category);
         }
 

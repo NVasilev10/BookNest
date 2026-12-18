@@ -1,22 +1,12 @@
-@using Microsoft.AspNetCore.Identity
+@model ManageRolesViewModel
 
 @{
 	ViewData["Title"] = "Manage User Roles";
-	var user = ViewBag.User as ApplicationUser;
-	var allRoles = ViewBag.AllRoles as IEnumerable<IdentityRole> ?? Enumerable.Empty<IdentityRole>();
-	var userRoles = ViewBag.UserRoles as IList<string> ?? Array.Empty<string>();
 }
 
 <div class="container">
-	@if (ViewBag.Message != null)
-	{
-		<div class="alert alert-success">@ViewBag.Message</div>
-	}
-	@if (ViewBag.Error != null)
-	{
-		<div class="alert alert-danger">@ViewBag.Error</div>
-	}
-	<h1>Manage Roles for @user?.UserName</h1>
+	<partial name="_StatusMessages" />
+	<h1>Manage Roles for @Model.UserName</h1>
 
 	<table class="table table-striped">
 		<thead>
@@ -27,13 +17,12 @@
 			</tr>
 		</thead>
 		<tbody>
-			@foreach (var role in allRoles)
+			@foreach (var role in Model.Roles)
 			{
-				var isAssigned = userRoles.Contains(role.Name);
 				<tr>
 					<td>@role.Name</td>
 					<td>
-						@if (isAssigned)
+						@if (role.IsAssigned)
 						{
 							<span class="badge bg-success">Assigned</span>
 						}
@@ -44,9 +33,9 @@
 					</td>
 					<td>
 						<form asp-action="UpdateRole" method="post" style="display:inline;">
-							<input type="hidden" name="userId" value="@user?.Id" />
+							<input type="hidden" name="userId" value="@Model.UserId" />
 							<input type="hidden" name="roleName" value="@role.Name" />
-							@if (isAssigned)
+							@if (role.IsAssigned)
 							{
 								<button type="submit" name="addRole" value="false" class="btn btn-sm btn-danger">Remove</button>
 							}

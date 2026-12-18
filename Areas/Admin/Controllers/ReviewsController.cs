@@ -18,9 +18,7 @@ namespace BookNest.Areas.Admin.Controllers
 
         public async Task<IActionResult> Index()
         {
-            ViewBag.Message = TempData["Message"];
-            var reviews = await _reviewService.GetAllAsync();
-            return View(reviews);
+            return View(await _reviewService.GetAllAsync());
         }
 
         [HttpPost]

@@ -65,12 +65,8 @@ namespace BookNest.Controllers
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (userId == null)
                 return Challenge();
-            var viewModels = await _reviewService.GetUserRatingsAsync(userId, sortBy);
-
-            ViewData["SortBy"] = sortBy;
-            ViewData["RatingCount"] = viewModels.Count;
-
-            return View(viewModels);
+            var ratings = await _reviewService.GetUserRatingsAsync(userId, sortBy);
+            return View(new MyRatingsPageViewModel { Ratings = ratings, SortBy = sortBy });
         }
 
         // GET: Books/CreateCollection

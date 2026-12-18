@@ -15,10 +15,7 @@
             var bookCount = Model.Books?.Count ?? 0;
         }
 
-        @if (ViewBag.Error != null)
-        {
-            <div class="alert alert-danger">@ViewBag.Error</div>
-        }
+        <partial name="_StatusMessages" />
 
         @if (bookCount > 0)
         {

@@ -1,5 +1,6 @@
+@model int
 @{
-	var statusCode = ViewData["StatusCode"];
+	var statusCode = Model;
 	ViewData["Title"] = $"{statusCode} - Error";
 }
 
