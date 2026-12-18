@@ -53,7 +53,7 @@ BookNest/
 ├── Services/             # Catalog, reading progress, collections, reviews, statistics and exports
 ├── ViewModels/           # Form, catalog-list and reporting view models
 ├── Migrations/           # EF Core database migrations
-├── Tests/                # Tests compiled into the web project
+├── BookNest.Tests/       # Separate xUnit test project (references the web project)
 └── wwwroot/              # Static files (CSS, JavaScript)
 ```
 
@@ -189,7 +189,7 @@ Use a secret manager or deployment environment variable for production, and sign
 ## Testing
 
 ### Unit Tests
-The `Tests` directory is currently compiled into the web project. The xUnit tests exercise the application services and controllers rather than EF Core itself:
+The tests live in the separate `BookNest.Tests` project, so xUnit, Moq and EF Core InMemory are not part of the published web application. The xUnit tests exercise the application services and controllers rather than EF Core itself:
 
 - **Services** (EF Core InMemory): catalog search by title, description and author with every sort order; pagination; book details and CRUD including missing books; author and category management, including refusing to delete entries that still have books; reviews and moderation, "My Ratings" (latest review per book, sorting, community averages without hidden reviews); collection ownership; favorites; personal reading progress validation; statistics; CSV/JSON exports including CSV formula escaping; and role management (own-account and last-administrator protection) through ASP.NET Identity.
 - **Controllers** (Moq): mapping of service results to HTTP responses and status messages for catalog deletion, review creation, book details, role changes and reading progress.
@@ -199,7 +199,7 @@ The automated tests do not verify SQL execution, browser form submissions, migra
 
 ### Running Tests
 ```bash
-dotnet test
+dotnet test BookNest.slnx
 ```
 
 ## Seeding
