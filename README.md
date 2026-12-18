@@ -189,7 +189,13 @@ Use a secret manager or deployment environment variable for production, and sign
 ## Testing
 
 ### Unit Tests
-The `Tests` directory is currently compiled into the web project. Its xUnit tests use EF Core InMemory for repository operations, catalog management, book create/update/delete behavior, author profiles, approved-review filtering, collection ownership, favorites, personal reading progress, statistics and CSV/JSON exports. Catalog queries are also checked for SQL Server translation without connecting to a database. The automated tests do not verify SQL execution, browser form submissions, migrations against a live database, or complete administrative workflows.
+The `Tests` directory is currently compiled into the web project. The xUnit tests exercise the application services and controllers rather than EF Core itself:
+
+- **Services** (EF Core InMemory): catalog search by title, description and author with every sort order; pagination; book details and CRUD including missing books; author and category management, including refusing to delete entries that still have books; reviews and moderation, "My Ratings" (latest review per book, sorting, community averages without hidden reviews); collection ownership; favorites; personal reading progress validation; statistics; CSV/JSON exports including CSV formula escaping; and role management (own-account and last-administrator protection) through ASP.NET Identity.
+- **Controllers** (Moq): mapping of service results to HTTP responses and status messages for catalog deletion, review creation, book details, role changes and reading progress.
+- **SQL translation:** catalog queries are checked to translate to SQL Server without connecting to a database.
+
+The automated tests do not verify SQL execution, browser form submissions, migrations against a live database, or complete end-to-end administrative workflows.
 
 ### Running Tests
 ```bash
