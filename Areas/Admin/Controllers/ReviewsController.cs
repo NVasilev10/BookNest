@@ -1,3 +1,4 @@
+using BookNest.Models;
 using BookNest.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -5,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BookNest.Areas.Admin.Controllers
 {
     [Area("Admin")]
-    [Authorize(Roles = "Administrator")]
+    [Authorize(Roles = AppRoles.Administrator)]
     public class ReviewsController : Controller
     {
         private readonly IReviewService _reviewService;

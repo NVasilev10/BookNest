@@ -47,11 +47,11 @@ namespace BookNest.Controllers
                 if (result.Succeeded)
                 {
                     // Assign "User" role to new users
-                    if (!await _roleManager.RoleExistsAsync("User"))
+                    if (!await _roleManager.RoleExistsAsync(AppRoles.User))
                     {
-                        await _roleManager.CreateAsync(new IdentityRole("User"));
+                        await _roleManager.CreateAsync(new IdentityRole(AppRoles.User));
                     }
-                    await _userManager.AddToRoleAsync(user, "User");
+                    await _userManager.AddToRoleAsync(user, AppRoles.User);
 
                     await _signInManager.SignInAsync(user, isPersistent: false);
                     return RedirectToAction(nameof(HomeController.Index), "Home");

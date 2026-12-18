@@ -20,7 +20,7 @@ public sealed class AdminDashboardService : IAdminDashboardService
     public async Task<AdminDashboardViewModel> GetDashboardAsync()
     {
         var users = await _userManager.Users.OrderBy(user => user.UserName).ToListAsync();
-        var administrators = (await _userManager.GetUsersInRoleAsync("Administrator"))
+        var administrators = (await _userManager.GetUsersInRoleAsync(AppRoles.Administrator))
             .Select(user => user.Id).ToHashSet();
 
         return new AdminDashboardViewModel

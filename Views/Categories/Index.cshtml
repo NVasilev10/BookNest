@@ -13,7 +13,7 @@
         </p>
     </div>
 
-    @if (User.IsInRole("Administrator"))
+    @if (User.IsInRole(AppRoles.Administrator))
     {
         <a asp-action="Create" class="btn btn-primary">
             ➕ Add New Category
@@ -55,7 +55,7 @@
             Start by adding your first category.
         </p>
 
-        @if (User.IsInRole("Administrator"))
+        @if (User.IsInRole(AppRoles.Administrator))
         {
             <a asp-action="Create" class="btn btn-primary">
                 ➕ Add Your First Category
@@ -113,7 +113,7 @@ else
                                 Details
                             </a>
 
-                            @if (User.IsInRole("Administrator"))
+                            @if (User.IsInRole(AppRoles.Administrator))
                             {
                                 <a asp-action="Edit"
                                    asp-route-id="@item.Id"

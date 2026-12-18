@@ -3,22 +3,25 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using BookNest.Models;
+using BookNest.Services;
 using BookNest.ViewModels;
 using System.Security.Claims;
 
 namespace BookNest.Areas.Admin.Controllers
 {
     [Area("Admin")]
-    [Authorize(Roles = "Administrator")]
+    [Authorize(Roles = AppRoles.Administrator)]
     public class UsersController : Controller
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly RoleManager<IdentityRole> _roleManager;
+        private readonly IUserRoleService _userRoles;
 
-        public UsersController(UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager)
+        public UsersController(UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager, IUserRoleService userRoles)
         {
             _userManager = userManager;
             _roleManager = roleManager;
+            _userRoles = userRoles;
         }
 
         public async Task<IActionResult> Index(int page = 1)
@@ -77,7 +80,7 @@ namespace BookNest.Areas.Admin.Controllers
                 return View(model);
             }
 
-            var roleResult = await _userManager.AddToRoleAsync(user, "User");
+            var roleResult = await _userManager.AddToRoleAsync(user, AppRoles.User);
             if (!roleResult.Succeeded)
             {
                 var deleteResult = await _userManager.DeleteAsync(user);
@@ -195,7 +198,7 @@ namespace BookNest.Areas.Admin.Controllers
 
             var userRoles = await _userManager.GetRolesAsync(user);
             var allRoles = await _roleManager.Roles
-                .Where(role => role.Name == "User" || role.Name == "Administrator")
+                .Where(role => role.Name == AppRoles.User || role.Name == AppRoles.Administrator)
                 .ToListAsync();
 
             ViewBag.User = user;
@@ -210,62 +213,14 @@ namespace BookNest.Areas.Admin.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateRole(string userId, string roleName, bool addRole)
         {
-            var user = await _userManager.FindByIdAsync(userId);
-            if (user == null)
+            var result = await _userRoles.ChangeRoleAsync(
+                userId, roleName, addRole, User.FindFirstValue(ClaimTypes.NameIdentifier));
+            if (result.Status == RoleChangeStatus.UserNotFound)
                 return NotFound();
-            if (roleName != "User" && roleName != "Administrator")
+            if (result.Status == RoleChangeStatus.InvalidRole)
                 return BadRequest();
 
-            var hasRole = await _userManager.IsInRoleAsync(user, roleName);
-            if (addRole == hasRole)
-            {
-                TempData["Message"] = addRole
-                    ? $"{user.UserName} вече има ролята {roleName}."
-                    : $"{user.UserName} няма ролята {roleName} за премахване.";
-                return RedirectToAction(nameof(ManageRoles), new { id = userId });
-            }
-
-            if (!addRole && roleName == "Administrator")
-            {
-                if (user.Id == User.FindFirstValue(ClaimTypes.NameIdentifier))
-                {
-                    TempData["Error"] = "Не можете да премахнете администраторската роля от собствения си акаунт.";
-                    return RedirectToAction(nameof(ManageRoles), new { id = userId });
-                }
-
-                var administrators = await _userManager.GetUsersInRoleAsync("Administrator");
-                if (administrators.Count <= 1)
-                {
-                    TempData["Error"] = "Не може да бъде премахната ролята на последния администратор.";
-                    return RedirectToAction(nameof(ManageRoles), new { id = userId });
-                }
-            }
-
-            var result = addRole
-                ? await _userManager.AddToRoleAsync(user, roleName)
-                : await _userManager.RemoveFromRoleAsync(user, roleName);
-
-            if (!result.Succeeded)
-            {
-                TempData["Error"] = string.Join(" ", result.Errors.Select(error => error.Description));
-            }
-            else
-            {
-                var roleMessage = addRole
-                    ? $"Ролята {roleName} е добавена на {user.UserName}."
-                    : $"Ролята {roleName} е премахната от {user.UserName}.";
-                var stampResult = await _userManager.UpdateSecurityStampAsync(user);
-
-                if (stampResult.Succeeded)
-                {
-                    TempData["Message"] = $"{roleMessage} Потребителят трябва да влезе отново, за да се приложат промените.";
-                }
-                else
-                {
-                    TempData["Error"] = $"{roleMessage} Неуспешно обновяване на сесията: {string.Join(" ", stampResult.Errors.Select(error => error.Description))}";
-                }
-            }
-
+            TempData[result.IsError ? "Error" : "Message"] = result.Message;
             return RedirectToAction(nameof(ManageRoles), new { id = userId });
         }
 
@@ -283,9 +238,9 @@ namespace BookNest.Areas.Admin.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            if (await _userManager.IsInRoleAsync(user, "Administrator"))
+            if (await _userManager.IsInRoleAsync(user, AppRoles.Administrator))
             {
-                var administrators = await _userManager.GetUsersInRoleAsync("Administrator");
+                var administrators = await _userManager.GetUsersInRoleAsync(AppRoles.Administrator);
                 if (administrators.Count <= 1)
                 {
                     TempData["Error"] = "Не може да бъде изтрит последният администратор.";

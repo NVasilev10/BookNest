@@ -140,7 +140,7 @@
                         </button>
                     </form>
 
-                    @if (User.IsInRole("Administrator"))
+                    @if (User.IsInRole(AppRoles.Administrator))
                     {
                         <a asp-action="Edit"
                            asp-route-id="@Model.Book.Id"
@@ -162,7 +162,7 @@
                         👤 Author Profile
                     </a>
 
-                    @if (User.IsInRole("Administrator"))
+                    @if (User.IsInRole(AppRoles.Administrator))
                     {
                         <button type="button"
                                 class="btn btn-danger"
@@ -368,7 +368,7 @@
     </div>
 </div>
 
-@if (User.IsInRole("Administrator"))
+@if (User.IsInRole(AppRoles.Administrator))
 {
     <!-- Delete Confirmation Modal -->
     <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">

@@ -65,6 +65,7 @@ builder.Services.AddScoped<IBookExportService, BookExportService>();
 builder.Services.AddScoped<ICatalogManagementService, CatalogManagementService>();
 builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
 builder.Services.AddScoped<IReadingProgressService, ReadingProgressService>();
+builder.Services.AddScoped<IUserRoleService, UserRoleService>();
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 
@@ -82,7 +83,7 @@ try
         dbContext.Database.Migrate();
 
         // Seed Roles
-        var roles = new[] { "User", "Administrator" };
+        var roles = AppRoles.All;
         foreach (var role in roles)
         {
             if (!await roleManager.RoleExistsAsync(role))
@@ -110,9 +111,9 @@ try
                     throw new InvalidOperationException($"Failed to create the configured administrator: {string.Join(", ", createResult.Errors.Select(e => e.Description))}");
             }
 
-            if (!await userManager.IsInRoleAsync(adminUser, "Administrator"))
+            if (!await userManager.IsInRoleAsync(adminUser, AppRoles.Administrator))
             {
-                var roleResult = await userManager.AddToRoleAsync(adminUser, "Administrator");
+                var roleResult = await userManager.AddToRoleAsync(adminUser, AppRoles.Administrator);
                 if (!roleResult.Succeeded)
                     throw new InvalidOperationException($"Failed to grant the Administrator role: {string.Join(", ", roleResult.Errors.Select(e => e.Description))}");
             }

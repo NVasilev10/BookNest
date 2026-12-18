@@ -69,7 +69,7 @@
 
         <hr />
 
-        @if (User.IsInRole("Administrator"))
+        @if (User.IsInRole(AppRoles.Administrator))
         {
             <a asp-action="Edit"
                asp-route-id="@Model.Id"

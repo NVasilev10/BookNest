@@ -84,7 +84,7 @@
                         </li>
                         @if (User.Identity?.IsAuthenticated == true)
                         {
-                            @if (User.IsInRole("Administrator"))
+                            @if (User.IsInRole(AppRoles.Administrator))
                             {
                                 <li class="nav-item">
                                     <a class="nav-link" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">Admin Dashboard</a>

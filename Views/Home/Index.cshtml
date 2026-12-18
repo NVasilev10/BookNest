@@ -22,7 +22,7 @@
             📚 Browse Books
         </a>
 
-        @if (User.IsInRole("Administrator"))
+        @if (User.IsInRole(AppRoles.Administrator))
         {
             <a asp-controller="Books"
                asp-action="Create"

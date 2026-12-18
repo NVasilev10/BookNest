@@ -52,7 +52,7 @@ namespace BookNest.Controllers
         }
 
         // GET: Authors/Create
-        [Authorize(Roles = "Administrator")]
+        [Authorize(Roles = AppRoles.Administrator)]
         public IActionResult Create()
         {
             return View(new AuthorFormViewModel());
@@ -61,7 +61,7 @@ namespace BookNest.Controllers
         // POST: Authors/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "Administrator")]
+        [Authorize(Roles = AppRoles.Administrator)]
         public async Task<IActionResult> Create(AuthorFormViewModel model)
         {
             if (ModelState.IsValid)
@@ -74,7 +74,7 @@ namespace BookNest.Controllers
         }
 
         // GET: Authors/Edit/5
-        [Authorize(Roles = "Administrator")]
+        [Authorize(Roles = AppRoles.Administrator)]
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null)
@@ -95,7 +95,7 @@ namespace BookNest.Controllers
         // POST: Authors/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "Administrator")]
+        [Authorize(Roles = AppRoles.Administrator)]
         public async Task<IActionResult> Edit(int id, AuthorFormViewModel model)
         {
             if (id != model.Id)
@@ -116,7 +116,7 @@ namespace BookNest.Controllers
         }
 
         // GET: Authors/Delete/5
-        [Authorize(Roles = "Administrator")]
+        [Authorize(Roles = AppRoles.Administrator)]
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null)
@@ -138,7 +138,7 @@ namespace BookNest.Controllers
         // POST: Authors/Delete/5
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "Administrator")]
+        [Authorize(Roles = AppRoles.Administrator)]
         public async Task<IActionResult> DeleteConfirmed(int? id)
         {
             var result = await _catalog.DeleteAuthorAsync(id);
